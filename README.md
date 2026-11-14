@@ -4,6 +4,26 @@ Un explorateur de fichiers pour macOS qui reprend les habitudes de l'Explorateur
 
 L'idée de départ : garder les **lecteurs réseau toujours visibles dans la barre latérale**, même quand le VPN est coupé, ce que le Finder ne fait pas.
 
+## Aperçu
+
+<!-- TODO : ajouter une capture de la fenêtre principale (docs/images/fenetre-principale.png) et de la vue « Ce Mac » (docs/images/ce-mac.png) -->
+
+```mermaid
+flowchart TB
+    subgraph UI["Sources/BetterFinder : interface"]
+        W[Fenêtre SwiftUI<br/>onglets, barre d'outils, barre latérale]
+        L[Liste de fichiers AppKit]
+    end
+    subgraph Core["Sources/BetterFinderCore : logique testée"]
+        D[Lecture et tri des dossiers]
+        H[Historique de navigation]
+        V[Lecteurs réseau et états]
+        O[Opérations sur les fichiers]
+    end
+    W --> L
+    UI --> Core
+```
+
 ## Fonctions
 
 - **Lecteurs réseau toujours visibles** : chaque lecteur garde sa place dans la barre latérale et montre son état (connecté, disponible, hors ligne). Il se reconnecte tout seul quand le serveur répond de nouveau, si l'option est cochée.
