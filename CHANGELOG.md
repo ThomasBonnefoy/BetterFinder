@@ -4,6 +4,11 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 
 ## [Non publié]
 
+## [0.28.1] - 2026-11-24
+
+### Corrigé
+- Les lecteurs réseau restaient en « Connexion en cours… » à l'infini quand le service de connexion de macOS (`NetAuthSysAgent`) ne répondait plus : BetterFinder attendait sans limite. Un montage est maintenant abandonné au bout de 30 secondes (3 minutes quand la fenêtre de connexion est ouverte), avec un message qui explique quoi faire (quitter et relancer BetterFinder, ou exécuter `killall NetAuthSysAgent` dans le Terminal). Les reconnexions automatiques se font aussi en parallèle : un montage lent ne retarde plus l'état des autres lecteurs.
+
 ## [0.28.0] - 2026-11-13
 
 Les images montrent leur contenu.
