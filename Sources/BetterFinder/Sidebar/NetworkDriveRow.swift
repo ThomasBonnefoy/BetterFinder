@@ -56,6 +56,8 @@ enum DriveText {
             return "Nom d'utilisateur ou mot de passe refusé."
         case .serverUnreachable:
             return "Le serveur ne répond pas."
+        case .timedOut:
+            return "Le service de connexion de macOS ne répond pas. Quittez puis relancez BetterFinder ; si cela persiste, redémarrez le Mac."
         case .shareNotFound:
             return "Ce partage n'existe pas sur le serveur."
         case .busy:
