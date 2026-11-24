@@ -186,7 +186,7 @@ struct SwipeNavigation: NSViewRepresentable {
             // The arrow does not move with the page, and stays at the edges
             // of the files, not under the sidebar.
             indicator.frame = convert(bounds, to: page).offsetBy(dx: -offset, dy: 0)
-            indicator.update(progress: recognizer.progress)
+            indicator.update(progress: recognizer.progress, moved: abs(offset))
         }
 
         private func setOffset(_ value: CGFloat) {

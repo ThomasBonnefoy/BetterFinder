@@ -2,15 +2,21 @@ import AppKit
 import BetterFinderCore
 
 /// The dark half circle with an arrow that comes out of the edge of the
-/// window while the fingers swipe, like in Chrome: on the left for "back",
+/// files while the fingers swipe, like in Chrome: on the left for "back",
 /// on the right for "forward". It grows with the swipe, so that one sees
 /// what is going to happen.
+///
+/// It also fills the strip the files uncover as they move, with the
+/// sidebar's material, so that it does not show as a black hole. It is cut
+/// at its own edges: the part of the circle that would fall under the
+/// translucent sidebar is not drawn.
 @MainActor
 final class SwipeIndicator: NSView {
     private static let diameter: CGFloat = 170
     /// How much of the circle shows when the swipe is far enough.
     private static let reach: CGFloat = 80
 
+    private let uncovered = NSVisualEffectView()
     private let circle = NSView()
     private let arrow = NSImageView()
     private var direction: SwipeDirection = .back
@@ -20,6 +26,12 @@ final class SwipeIndicator: NSView {
     init() {
         super.init(frame: .zero)
         autoresizingMask = [.width, .height]
+        wantsLayer = true
+        layer?.masksToBounds = true
+        uncovered.material = .sidebar
+        uncovered.blendingMode = .behindWindow
+        uncovered.state = .followsWindowActiveState
+        addSubview(uncovered)
         circle.wantsLayer = true
         circle.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.85).cgColor
         circle.layer?.cornerRadius = Self.diameter / 2
@@ -50,14 +62,21 @@ final class SwipeIndicator: NSView {
     }
 
     /// Shows the swipe at `progress`: from -1 (forward, far enough) to 1
-    /// (back, far enough). Less than a little of it shows nothing.
-    func update(progress: Double) {
-        guard abs(progress) > 0.08 else {
-            hide()
-            return
-        }
+    /// (back, far enough), with the files moved `moved` points away from
+    /// the edge. Less than a little of it shows nothing.
+    func update(progress: Double, moved: CGFloat) {
         hideToken += 1
         alphaValue = 1
+        let strip = min(max(0, moved), bounds.width)
+        let stripX = progress >= 0 ? 0 : bounds.width - strip
+        uncovered.frame = NSRect(x: stripX, y: 0, width: strip, height: bounds.height)
+        guard abs(progress) > 0.08 else {
+            circle.isHidden = true
+            arrow.isHidden = true
+            return
+        }
+        circle.isHidden = false
+        arrow.isHidden = false
         let wanted: SwipeDirection = progress > 0 ? .back : .forward
         if wanted != direction { setDirection(wanted) }
 

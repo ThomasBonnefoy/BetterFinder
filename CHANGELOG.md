@@ -4,6 +4,12 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 
 ## [Non publié]
 
+## [0.31.6] - 2026-11-24
+
+### Modifié
+- Pendant le balayage, la bande que les fichiers découvrent en se déplaçant prend la matière de la barre latérale au lieu d'apparaître en noir.
+- Le cercle de la flèche est coupé au bord de la zone des fichiers : on ne le voit plus en entier à travers la barre latérale transparente.
+
 ## [0.31.5] - 2026-11-24
 
 ### Corrigé
