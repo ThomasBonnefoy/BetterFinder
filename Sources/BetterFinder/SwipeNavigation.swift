@@ -6,16 +6,15 @@ import SwiftUI
 /// Two-finger swipe sideways, anywhere in the window: back and forward in the
 /// history, like in Safari and Chrome. A swipe to the right goes back.
 ///
-/// The whole page follows the fingers, and an arrow comes out of the edge it
-/// uncovers. When the fingers lift far enough, the page slides out and the
+/// The files follow the fingers (the sidebar stays), and an arrow comes out
+/// of the edge they uncover. When the fingers lift far enough, the page slides out and the
 /// other one slides in; otherwise it springs back into place.
 ///
 /// The system sends the swipe only to views that ask for it, and a table or
 /// a scroll view in between would swallow the scroll events, so the view
 /// listens to the window's events before they are dispatched. The page is
-/// moved with the `sublayerTransform` of the window's content view: the
-/// views stay where they are for AppKit and SwiftUI, only their picture
-/// moves.
+/// moved with the `sublayerTransform` of the column's view: the views stay
+/// where they are for AppKit and SwiftUI, only their picture moves.
 struct SwipeNavigation: NSViewRepresentable {
     /// Whether there is anywhere to go in that direction.
     let canGo: @MainActor (SwipeDirection) -> Bool
@@ -71,8 +70,18 @@ struct SwipeNavigation: NSViewRepresentable {
             monitor = nil
         }
 
-        /// The view whose picture moves: everything under the toolbar.
-        private var page: NSView? { window?.contentView }
+        /// The view whose picture moves: the column of the files, which the
+        /// split view holds. The sidebar stays where it is, like in Safari:
+        /// its icons are "vibrant" and macOS stops drawing them when they
+        /// are moved this way.
+        private var page: NSView? {
+            var view: NSView? = self
+            while let current = view {
+                if current.superview is NSSplitView { return current }
+                view = current.superview
+            }
+            return window?.contentView
+        }
 
         /// Anywhere in the window, not under a sheet.
         private func isForThisWindow(_ event: NSEvent) -> Bool {
@@ -142,8 +151,10 @@ struct SwipeNavigation: NSViewRepresentable {
         /// True when the scroll view under the pointer has something to scroll
         /// sideways: a wide table with its columns cut off.
         private func scrollsSideways(under event: NSEvent) -> Bool {
-            guard let content = window?.contentView else { return false }
-            var view = content.hitTest(content.convert(event.locationInWindow, from: nil))
+            // `hitTest` takes a point in the coordinates of the view's
+            // superview: the window's own for its frame view.
+            guard let frameView = window?.contentView?.superview else { return false }
+            var view = frameView.hitTest(event.locationInWindow)
             while let current = view {
                 if let scroll = current as? NSScrollView, let document = scroll.documentView {
                     return document.frame.width > scroll.contentSize.width + 1
@@ -172,8 +183,9 @@ struct SwipeNavigation: NSViewRepresentable {
             setOffset(distance > 0 ? moved : -moved)
 
             if indicator.superview !== page { indicator.attach(to: page) }
-            // The arrow does not move with the page.
-            indicator.frame = page.bounds.offsetBy(dx: -offset, dy: 0)
+            // The arrow does not move with the page, and stays at the edges
+            // of the files, not under the sidebar.
+            indicator.frame = convert(bounds, to: page).offsetBy(dx: -offset, dy: 0)
             indicator.update(progress: recognizer.progress)
         }
 

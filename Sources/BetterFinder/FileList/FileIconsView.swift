@@ -46,6 +46,10 @@ struct FileIconsView: NSViewRepresentable {
 final class FileCollectionView: NSCollectionView, NSUserInterfaceValidations, @preconcurrency QLPreviewPanelDataSource, @preconcurrency QLPreviewPanelDelegate {
     weak var coordinator: FileIconsCoordinator?
 
+    /// See `FileTable`: with "responsive scrolling", the window would not see
+    /// the two-finger swipe over the icons.
+    override class var isCompatibleWithResponsiveScrolling: Bool { false }
+
     override var acceptsFirstResponder: Bool { true }
 
     override func keyDown(with event: NSEvent) {

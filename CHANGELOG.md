@@ -4,6 +4,12 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 
 ## [Non publié]
 
+## [0.31.5] - 2026-11-24
+
+### Corrigé
+- Le balayage à deux doigts ne marchait pas au-dessus des fichiers (liste ou icônes), seulement sur la barre latérale. La liste traitait le défilement sur un fil à part (« responsive scrolling » d'AppKit) et la fenêtre ne voyait plus la suite du geste. Ce mode est désactivé pour la liste et la grille d'icônes.
+- Les icônes de la barre latérale disparaissaient pendant le balayage : macOS ne dessine plus ses symboles « vibrants » quand on les déplace ainsi. Seule la zone des fichiers suit maintenant les doigts, la barre latérale reste en place, comme dans Safari. La flèche apparaît au bord de la zone des fichiers.
+
 ## [0.31.4] - 2026-11-24
 
 ### Modifié
