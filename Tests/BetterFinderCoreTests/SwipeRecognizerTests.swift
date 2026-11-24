@@ -67,4 +67,26 @@ import Testing
         recognizer.end()
         #expect(swipe(&recognizer, dx: 80) == nil)
     }
+
+    @Test func progressFollowsTheFingersAndStopsAtOne() {
+        var recognizer = SwipeRecognizer(threshold: 100)
+        recognizer.begin()
+        #expect(recognizer.progress == 0)
+        _ = recognizer.add(dx: 25, dy: 0)
+        #expect(recognizer.progress == 0.25)
+        _ = recognizer.add(dx: -75, dy: 0)
+        #expect(recognizer.progress == -0.5)
+        _ = recognizer.add(dx: -200, dy: 0)
+        #expect(recognizer.progress == -1)
+    }
+
+    @Test func aScrollHasNoProgress() {
+        var recognizer = SwipeRecognizer(threshold: 100)
+        recognizer.begin()
+        _ = recognizer.add(dx: 10, dy: 80)
+        #expect(recognizer.progress == 0)
+        // Not even when it then goes sideways.
+        _ = recognizer.add(dx: 200, dy: 0)
+        #expect(recognizer.progress == 0)
+    }
 }

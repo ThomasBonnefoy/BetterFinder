@@ -22,17 +22,20 @@ struct BrowserWindow: View {
                 Divider()
                 StatusBar(model: model)
             }
-            .background(SwipeNavigation { direction in
-                switch direction {
-                case .back:
-                    guard model.canGoBack else { return false }
-                    model.goBack()
-                case .forward:
-                    guard model.canGoForward else { return false }
-                    model.goForward()
+            .background(SwipeNavigation(
+                canGo: { $0 == .back ? model.canGoBack : model.canGoForward },
+                go: { direction in
+                    switch direction {
+                    case .back:
+                        guard model.canGoBack else { return false }
+                        model.goBack()
+                    case .forward:
+                        guard model.canGoForward else { return false }
+                        model.goForward()
+                    }
+                    return true
                 }
-                return true
-            })
+            ))
             .navigationTitle(model.title)
             .toolbar(removing: .title)
             .toolbar {

@@ -3,28 +3,34 @@ import BetterFinderCore
 import SwiftUI
 
 /// Two-finger swipe sideways, anywhere in the window: back and forward in the
-/// history, like in Chrome. A swipe to the right goes back. The page that is
+/// history, like in Chrome. A swipe to the right goes back. An arrow comes out
+/// of the edge of the window while the fingers swipe, and the page that is
 /// left slides away in the direction of the swipe.
 ///
 /// The system sends the swipe only to views that ask for it, and a table or
 /// a scroll view in between would swallow the scroll events, so the view
 /// listens to the window's events before they are dispatched.
 struct SwipeNavigation: NSViewRepresentable {
+    /// Whether there is anywhere to go in that direction.
+    let canGo: @MainActor (SwipeDirection) -> Bool
     /// Goes back or forward. Answers whether it went anywhere.
     let go: @MainActor (SwipeDirection) -> Bool
 
     func makeNSView(context: Context) -> SwipeView {
         let view = SwipeView()
+        view.canGo = canGo
         view.go = go
         return view
     }
 
     func updateNSView(_ view: SwipeView, context: Context) {
+        view.canGo = canGo
         view.go = go
     }
 
     @MainActor
     final class SwipeView: NSView {
+        var canGo: @MainActor (SwipeDirection) -> Bool = { _ in false }
         var go: @MainActor (SwipeDirection) -> Bool = { _ in false }
 
         /// How long the page takes to slide away.
@@ -37,6 +43,8 @@ struct SwipeNavigation: NSViewRepresentable {
         private var ignoresGesture = false
         /// The picture of the page that is sliding away, while it does.
         private var slidingPage: NSView?
+        /// The arrow that shows the swipe, while it goes on.
+        private let indicator = SwipeIndicator()
 
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
@@ -83,6 +91,7 @@ struct SwipeNavigation: NSViewRepresentable {
             if event.phase.contains(.began) || event.phase.contains(.mayBegin) {
                 recognizer.begin()
                 ignoresGesture = scrollsSideways(under: event)
+                indicator.hide(duration: 0)
             }
             guard !ignoresGesture else { return }
             // "Natural" scrolling moves the content with the fingers; the
@@ -92,7 +101,26 @@ struct SwipeNavigation: NSViewRepresentable {
             if event.phase.contains(.ended) || event.phase.contains(.cancelled) {
                 recognizer.end()
             }
-            if let answer { navigate(answer) }
+            if let answer {
+                navigate(answer)
+            } else if event.phase.contains(.ended) || event.phase.contains(.cancelled) {
+                indicator.hide()
+            } else {
+                showProgress()
+            }
+        }
+
+        /// Shows how far the swipe has gone, unless there is nowhere to go.
+        private func showProgress() {
+            let progress = recognizer.progress
+            guard slidingPage == nil, let host = window?.contentView,
+                  progress != 0, canGo(progress > 0 ? .back : .forward)
+            else {
+                indicator.hide()
+                return
+            }
+            if indicator.superview !== host { indicator.attach(to: host) }
+            indicator.update(progress: progress)
         }
 
         /// True when the scroll view under the pointer has something to scroll
@@ -120,9 +148,12 @@ struct SwipeNavigation: NSViewRepresentable {
             }
             // The picture is taken before going: afterwards the window shows
             // the other page.
-            let area = convert(bounds, to: host)
+            let area = host.bounds
             let picture = Self.picture(of: host, in: area)
-            guard go(direction) else { return }
+            guard go(direction) else {
+                indicator.hide()
+                return
+            }
             if let picture { slide(picture, over: area, in: host, direction: direction) }
         }
 
@@ -153,6 +184,12 @@ struct SwipeNavigation: NSViewRepresentable {
             clip.addSubview(page)
             host.addSubview(clip, positioned: .above, relativeTo: nil)
             slidingPage = clip
+            // The arrow stays above the page and goes away with it.
+            if indicator.superview === host {
+                indicator.attach(to: host)
+                indicator.update(progress: direction == .back ? 1 : -1)
+                indicator.hide(duration: Self.slideDuration)
+            }
 
             let distance = direction == .back ? area.width : -area.width
             NSAnimationContext.runAnimationGroup { context in

@@ -4,6 +4,12 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 
 ## [Non publié]
 
+## [0.31.2] - 2026-11-24
+
+### Modifié
+- Le balayage à deux doigts montre ce qui se passe, comme dans Chrome : un demi-cercle sombre avec une flèche sort du bord gauche (« précédent ») ou droit (« suivant ») de la fenêtre et grandit avec les doigts, puis la page est changée. Rien ne s'affiche quand il n'y a nulle part où aller, ni pendant un défilement vertical.
+- La page quittée qui glisse couvre toute la fenêtre (barre latérale comprise), et plus seulement la liste.
+
 ## [0.31.1] - 2026-11-24
 
 ### Modifié

@@ -21,6 +21,8 @@ public struct SwipeRecognizer: Sendable {
     private var horizontal = 0.0
     private var vertical = 0.0
     private var finished = false
+    /// The gesture went up or down: it is a scroll.
+    private var rejected = false
 
     public init(threshold: Double = 100, dominance: Double = 2) {
         self.threshold = threshold
@@ -32,6 +34,15 @@ public struct SwipeRecognizer: Sendable {
         horizontal = 0
         vertical = 0
         finished = false
+        rejected = false
+    }
+
+    /// How far the swipe has gone, from -1 to 1: 1 when it is far enough to
+    /// go back, -1 to go forward, 0 when the fingers have not moved sideways
+    /// or the gesture is a scroll. For showing the swipe while it happens.
+    public var progress: Double {
+        guard !rejected, abs(horizontal) > abs(vertical) else { return 0 }
+        return max(-1, min(1, horizontal / threshold))
     }
 
     /// The fingers moved. Answers once per gesture, as soon as the swipe is
@@ -43,6 +54,7 @@ public struct SwipeRecognizer: Sendable {
         // A gesture that has gone mostly up or down is a scroll: leave it be.
         if abs(vertical) > threshold / 2, abs(vertical) * dominance > abs(horizontal) {
             finished = true
+            rejected = true
             return nil
         }
         guard abs(horizontal) >= threshold, abs(horizontal) >= abs(vertical) * dominance else { return nil }
