@@ -4,6 +4,27 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 
 ## [Non publié]
 
+## [0.31.0] - 2026-11-24
+
+Les fichiers passent d'un onglet à l'autre.
+
+### Ajouté
+- Quand on glisse des fichiers sur un onglet de la barre d'onglets et qu'on les y maintient environ 0,7 seconde, l'onglet passe au premier plan, comme dans le Finder : on peut alors les déposer dans son dossier ou dans sa barre latérale. Déposer directement sur l'onglet n'est pas possible : la barre d'onglets de macOS ne reçoit pas de fichiers, et la remplacer par une barre dessinée par BetterFinder est un choix plus lourd, qui reste à décider.
+
+## [0.30.0] - 2026-11-24
+
+Le balayage du pavé tactile.
+
+### Ajouté
+- Un balayage à deux doigts vers la droite sur la liste revient au dossier précédent, vers la gauche va au dossier suivant, comme dans Chrome. Il est ignoré quand la liste a elle-même quelque chose à faire défiler sur le côté (colonnes plus larges que la fenêtre) et quand le mouvement est surtout vertical. Le balayage à trois doigts, s'il est choisi dans les réglages du pavé tactile, fonctionne aussi.
+
+## [0.29.0] - 2026-11-24
+
+Toutes les applications dans « Ouvrir avec ».
+
+### Ajouté
+- Le sous-menu « Ouvrir avec » du clic droit a une entrée « Toutes les applications », qui liste chaque application installée (`/Applications`, `/System/Applications` et ses `Utilities`, Safari, `~/Applications`), et pas seulement celles qui disent savoir ouvrir ce type de fichier : environ la moitié manquait jusque-là. « Autre… » reste pour une application rangée ailleurs.
+
 ## [0.28.1] - 2026-11-24
 
 ### Corrigé
