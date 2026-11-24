@@ -2,38 +2,41 @@ import AppKit
 import BetterFinderCore
 import SwiftUI
 
-/// Two-finger swipe sideways over the file list: back and forward in the
-/// history, like in Chrome. A swipe to the right goes back.
+/// Two-finger swipe sideways, anywhere in the window: back and forward in the
+/// history, like in Chrome. A swipe to the right goes back. The page that is
+/// left slides away in the direction of the swipe.
 ///
 /// The system sends the swipe only to views that ask for it, and a table or
 /// a scroll view in between would swallow the scroll events, so the view
 /// listens to the window's events before they are dispatched.
 struct SwipeNavigation: NSViewRepresentable {
-    let back: @MainActor () -> Void
-    let forward: @MainActor () -> Void
+    /// Goes back or forward. Answers whether it went anywhere.
+    let go: @MainActor (SwipeDirection) -> Bool
 
     func makeNSView(context: Context) -> SwipeView {
         let view = SwipeView()
-        view.back = back
-        view.forward = forward
+        view.go = go
         return view
     }
 
     func updateNSView(_ view: SwipeView, context: Context) {
-        view.back = back
-        view.forward = forward
+        view.go = go
     }
 
     @MainActor
     final class SwipeView: NSView {
-        var back: @MainActor () -> Void = {}
-        var forward: @MainActor () -> Void = {}
+        var go: @MainActor (SwipeDirection) -> Bool = { _ in false }
+
+        /// How long the page takes to slide away.
+        static let slideDuration: TimeInterval = 0.28
 
         private var recognizer = SwipeRecognizer()
         private var monitor: Any?
         /// A gesture that began over something that scrolls sideways is left
         /// to it until the fingers lift.
         private var ignoresGesture = false
+        /// The picture of the page that is sliding away, while it does.
+        private var slidingPage: NSView?
 
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
@@ -47,25 +50,25 @@ struct SwipeNavigation: NSViewRepresentable {
             }
         }
 
-        // The monitor is removed when the view leaves its window; a view
-        // that is freed without leaving is not possible for a window child.
+        // The monitor is removed when the view leaves its window.
         private func removeMonitor() {
             if let monitor { NSEvent.removeMonitor(monitor) }
             monitor = nil
         }
 
-        private func isOverView(_ event: NSEvent) -> Bool {
+        /// Anywhere in the window, not under a sheet.
+        private func isForThisWindow(_ event: NSEvent) -> Bool {
             guard let window, event.window === window else { return false }
-            return bounds.contains(convert(event.locationInWindow, from: nil))
+            return window.attachedSheet == nil
         }
 
         private func handle(_ event: NSEvent) {
-            guard isOverView(event) else { return }
+            guard isForThisWindow(event) else { return }
             switch event.type {
             case .swipe:
                 // Three fingers, when the system is set to use them. Positive
                 // means back, the way browsers read it.
-                if event.deltaX > 0 { back() } else if event.deltaX < 0 { forward() }
+                if event.deltaX > 0 { navigate(.back) } else if event.deltaX < 0 { navigate(.forward) }
             case .scrollWheel:
                 handleScroll(event)
             default:
@@ -89,11 +92,7 @@ struct SwipeNavigation: NSViewRepresentable {
             if event.phase.contains(.ended) || event.phase.contains(.cancelled) {
                 recognizer.end()
             }
-            switch answer {
-            case .back: back()
-            case .forward: forward()
-            case nil: break
-            }
+            if let answer { navigate(answer) }
         }
 
         /// True when the scroll view under the pointer has something to scroll
@@ -108,6 +107,65 @@ struct SwipeNavigation: NSViewRepresentable {
                 view = current.superview
             }
             return false
+        }
+
+        // MARK: - Going and sliding
+
+        private func navigate(_ direction: SwipeDirection) {
+            // One page at a time: a swipe during the slide is not another.
+            guard slidingPage == nil else { return }
+            guard let host = window?.contentView else {
+                _ = go(direction)
+                return
+            }
+            // The picture is taken before going: afterwards the window shows
+            // the other page.
+            let area = convert(bounds, to: host)
+            let picture = Self.picture(of: host, in: area)
+            guard go(direction) else { return }
+            if let picture { slide(picture, over: area, in: host, direction: direction) }
+        }
+
+        /// A picture of a part of a view, as it looks now.
+        static func picture(of view: NSView, in area: NSRect) -> NSImage? {
+            guard area.width > 1, area.height > 1,
+                  let rep = view.bitmapImageRepForCachingDisplay(in: area)
+            else { return nil }
+            view.cacheDisplay(in: area, to: rep)
+            let image = NSImage(size: area.size)
+            image.addRepresentation(rep)
+            return image
+        }
+
+        /// Lays the picture of the page that was shown over the window and
+        /// slides it out: to the right after a "back", to the left after a
+        /// "forward". The page that is shown now appears from under it.
+        private func slide(_ picture: NSImage, over area: NSRect, in host: NSView, direction: SwipeDirection) {
+            // Clips the picture to the area, so that it does not slide over
+            // the sidebar.
+            let clip = NSView(frame: area)
+            clip.wantsLayer = true
+            clip.layer?.masksToBounds = true
+            let page = NSImageView(frame: NSRect(origin: .zero, size: area.size))
+            page.image = picture
+            page.imageScaling = .scaleNone
+            page.wantsLayer = true
+            clip.addSubview(page)
+            host.addSubview(clip, positioned: .above, relativeTo: nil)
+            slidingPage = clip
+
+            let distance = direction == .back ? area.width : -area.width
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = Self.slideDuration
+                context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                page.animator().setFrameOrigin(NSPoint(x: distance, y: 0))
+                page.animator().alphaValue = 0.4
+            } completionHandler: { [weak self] in
+                MainActor.assumeIsolated {
+                    clip.removeFromSuperview()
+                    self?.slidingPage = nil
+                }
+            }
         }
     }
 }

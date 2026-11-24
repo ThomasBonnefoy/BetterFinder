@@ -4,6 +4,12 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 
 ## [Non publié]
 
+## [0.31.1] - 2026-11-24
+
+### Modifié
+- Le balayage à deux doigts fonctionne n'importe où dans la fenêtre (barre latérale et barre d'outils comprises), et plus seulement au-dessus de la liste.
+- Le balayage est animé, comme dans Chrome : la page quittée glisse dans le sens du balayage (vers la droite pour « précédent », vers la gauche pour « suivant ») en s'estompant, et la nouvelle page apparaît dessous. Rien ne glisse quand il n'y a nulle part où aller.
+
 ## [0.31.0] - 2026-11-24
 
 Les fichiers passent d'un onglet à l'autre.
