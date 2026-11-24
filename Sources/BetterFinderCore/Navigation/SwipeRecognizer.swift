@@ -6,25 +6,25 @@ public enum SwipeDirection: Equatable, Sendable {
     case forward
 }
 
-/// Turns the horizontal motion of a two-finger trackpad gesture into a
-/// "back" or "forward", like Chrome and Safari do.
+/// Follows a two-finger trackpad gesture sideways and tells whether it is a
+/// "back" or a "forward", like Chrome and Safari do: the page follows the
+/// fingers, and the swipe counts when they lift far enough to the side.
 ///
 /// Feed it the distance the fingers moved, in points and as the fingers
 /// see it: positive when they move to the right. Moving right brings back the
 /// page that was on the left, so it means "back".
 public struct SwipeRecognizer: Sendable {
-    /// Distance the fingers must travel sideways before the swipe counts.
+    /// Distance the fingers must travel sideways for the swipe to count.
     public var threshold: Double
     /// How much further sideways than up and down the fingers must go.
     public var dominance: Double
 
     private var horizontal = 0.0
     private var vertical = 0.0
-    private var finished = false
-    /// The gesture went up or down: it is a scroll.
+    /// Between `begin()` and `end()`.
+    private var tracking = false
+    /// The gesture went up or down: it is a scroll, not a swipe.
     private var rejected = false
-    /// Where the swipe went far enough, waiting for the fingers to lift.
-    private var armed: SwipeDirection?
 
     public init(threshold: Double = 100, dominance: Double = 2) {
         self.threshold = threshold
@@ -35,46 +35,48 @@ public struct SwipeRecognizer: Sendable {
     public mutating func begin() {
         horizontal = 0
         vertical = 0
-        finished = false
+        tracking = true
         rejected = false
-        armed = nil
+    }
+
+    /// The fingers moved.
+    public mutating func add(dx: Double, dy: Double) {
+        guard tracking, !rejected else { return }
+        horizontal += dx
+        vertical += dy
+        // A gesture that has gone mostly up or down is a scroll: leave it be,
+        // even if it turns sideways afterwards.
+        if abs(vertical) > threshold / 2, abs(vertical) * dominance > abs(horizontal) {
+            rejected = true
+        }
+    }
+
+    /// How far the fingers went sideways, in points (positive to the right),
+    /// for the page to follow them. 0 for a scroll or outside a gesture.
+    public var distance: Double {
+        guard tracking, !rejected, abs(horizontal) > abs(vertical) else { return 0 }
+        return horizontal
     }
 
     /// How far the swipe has gone, from -1 to 1: 1 when it is far enough to
-    /// go back, -1 to go forward, 0 when the fingers have not moved sideways
-    /// or the gesture is a scroll. For showing the swipe while it happens.
+    /// go back, -1 to go forward.
     public var progress: Double {
-        guard !rejected, abs(horizontal) > abs(vertical) else { return 0 }
-        return max(-1, min(1, horizontal / threshold))
+        max(-1, min(1, distance / threshold))
     }
 
-    /// The fingers moved. Answers once per gesture, as soon as the swipe is
-    /// clear: far enough, and more sideways than vertical. The swipe is then
-    /// "armed": it counts when the fingers lift (`end()`).
-    public mutating func add(dx: Double, dy: Double) -> SwipeDirection? {
-        guard !finished else { return nil }
-        horizontal += dx
-        vertical += dy
-        // A gesture that has gone mostly up or down is a scroll: leave it be.
-        if abs(vertical) > threshold / 2, abs(vertical) * dominance > abs(horizontal) {
-            finished = true
-            rejected = true
-            return nil
-        }
-        guard abs(horizontal) >= threshold, abs(horizontal) >= abs(vertical) * dominance else { return nil }
-        finished = true
-        armed = horizontal > 0 ? .back : .forward
-        return armed
+    /// Where the swipe would go if the fingers lifted now: far enough, and
+    /// clearly more sideways than vertical. Going back toward the start
+    /// before lifting cancels it.
+    public var armed: SwipeDirection? {
+        let distance = distance
+        guard abs(distance) >= threshold, abs(distance) >= abs(vertical) * dominance else { return nil }
+        return distance > 0 ? .back : .forward
     }
 
-    /// The fingers left the trackpad. Answers the direction when the swipe
-    /// went far enough, like Chrome, which goes when the fingers lift.
+    /// The fingers left the trackpad: answers where to go, if anywhere.
     @discardableResult
     public mutating func end() -> SwipeDirection? {
-        defer {
-            finished = true
-            armed = nil
-        }
+        defer { tracking = false }
         return armed
     }
 }

@@ -1,15 +1,21 @@
 import AppKit
 import BetterFinderCore
+import QuartzCore
 import SwiftUI
 
 /// Two-finger swipe sideways, anywhere in the window: back and forward in the
-/// history, like in Chrome. A swipe to the right goes back. An arrow comes out
-/// of the edge of the window while the fingers swipe, and the page that is
-/// left slides away in the direction of the swipe.
+/// history, like in Safari and Chrome. A swipe to the right goes back.
+///
+/// The whole page follows the fingers, and an arrow comes out of the edge it
+/// uncovers. When the fingers lift far enough, the page slides out and the
+/// other one slides in; otherwise it springs back into place.
 ///
 /// The system sends the swipe only to views that ask for it, and a table or
 /// a scroll view in between would swallow the scroll events, so the view
-/// listens to the window's events before they are dispatched.
+/// listens to the window's events before they are dispatched. The page is
+/// moved with the `sublayerTransform` of the window's content view: the
+/// views stay where they are for AppKit and SwiftUI, only their picture
+/// moves.
 struct SwipeNavigation: NSViewRepresentable {
     /// Whether there is anywhere to go in that direction.
     let canGo: @MainActor (SwipeDirection) -> Bool
@@ -33,16 +39,17 @@ struct SwipeNavigation: NSViewRepresentable {
         var canGo: @MainActor (SwipeDirection) -> Bool = { _ in false }
         var go: @MainActor (SwipeDirection) -> Bool = { _ in false }
 
-        /// How long the page takes to slide away.
-        static let slideDuration: TimeInterval = 0.28
-
         private var recognizer = SwipeRecognizer()
         private var monitor: Any?
         /// A gesture that began over something that scrolls sideways is left
         /// to it until the fingers lift.
         private var ignoresGesture = false
-        /// The picture of the page that is sliding away, while it does.
-        private var slidingPage: NSView?
+        /// True while the page slides by itself: swipes wait.
+        private var isAnimating = false
+        /// True between the fingers touching and lifting.
+        private var isTracking = false
+        /// How far the page is moved now, in points.
+        private var offset: CGFloat = 0
         /// The arrow that shows the swipe, while it goes on.
         private let indicator = SwipeIndicator()
 
@@ -64,6 +71,9 @@ struct SwipeNavigation: NSViewRepresentable {
             monitor = nil
         }
 
+        /// The view whose picture moves: everything under the toolbar.
+        private var page: NSView? { window?.contentView }
+
         /// Anywhere in the window, not under a sheet.
         private func isForThisWindow(_ event: NSEvent) -> Bool {
             guard let window, event.window === window else { return false }
@@ -74,9 +84,12 @@ struct SwipeNavigation: NSViewRepresentable {
             guard isForThisWindow(event) else { return }
             switch event.type {
             case .swipe:
-                // Three fingers, when the system is set to use them. Positive
-                // means back, the way browsers read it.
-                if event.deltaX > 0 { navigate(.back) } else if event.deltaX < 0 { navigate(.forward) }
+                // Three fingers, when the system is set to use them: one event
+                // for the whole swipe. Positive means back, the way browsers
+                // read it.
+                guard !isAnimating else { return }
+                let direction: SwipeDirection? = event.deltaX > 0 ? .back : event.deltaX < 0 ? .forward : nil
+                if let direction, canGo(direction) { finish(direction) }
             case .scrollWheel:
                 handleScroll(event)
             default:
@@ -85,46 +98,45 @@ struct SwipeNavigation: NSViewRepresentable {
         }
 
         private func handleScroll(_ event: NSEvent) {
-            // A mouse wheel has no gesture; the momentum after the fingers
-            // left is not part of it either.
-            guard event.hasPreciseScrollingDeltas, event.momentumPhase.isEmpty else { return }
+            // A mouse wheel has no gesture.
+            guard event.hasPreciseScrollingDeltas, !isAnimating else { return }
+            // The momentum comes after the fingers lifted: if the end of the
+            // gesture was missed, it ends here, so the page never stays moved.
+            guard event.momentumPhase.isEmpty else {
+                if isTracking { liftFingers() }
+                return
+            }
             if event.phase.contains(.began) || event.phase.contains(.mayBegin) {
                 recognizer.begin()
+                isTracking = true
                 ignoresGesture = scrollsSideways(under: event)
-                indicator.hide(duration: 0)
             }
-            guard !ignoresGesture else { return }
+            guard isTracking, !ignoresGesture else { return }
             // "Natural" scrolling moves the content with the fingers; the
             // other setting moves it against them.
             let sign: Double = event.isDirectionInvertedFromDevice ? 1 : -1
-            _ = recognizer.add(dx: Double(event.scrollingDeltaX) * sign, dy: Double(event.scrollingDeltaY) * sign)
+            recognizer.add(dx: Double(event.scrollingDeltaX) * sign, dy: Double(event.scrollingDeltaY) * sign)
+
             if event.phase.contains(.cancelled) {
+                isTracking = false
                 recognizer.end()
-                indicator.hide()
+                springBack()
             } else if event.phase.contains(.ended) {
-                // Like Chrome: it goes when the fingers lift, if the swipe
-                // went far enough.
-                if let direction = recognizer.end() {
-                    navigate(direction)
-                } else {
-                    indicator.hide()
-                }
+                liftFingers()
             } else {
-                showProgress()
+                follow()
             }
         }
 
-        /// Shows how far the swipe has gone, unless there is nowhere to go.
-        private func showProgress() {
-            let progress = recognizer.progress
-            guard slidingPage == nil, let host = window?.contentView,
-                  progress != 0, canGo(progress > 0 ? .back : .forward)
-            else {
-                indicator.hide()
-                return
+        /// Like Safari and Chrome: it goes when the fingers lift, if the swipe
+        /// went far enough; otherwise the page goes back into place.
+        private func liftFingers() {
+            isTracking = false
+            if let direction = recognizer.end(), canGo(direction) {
+                finish(direction)
+            } else {
+                springBack()
             }
-            if indicator.superview !== host { indicator.attach(to: host) }
-            indicator.update(progress: progress)
         }
 
         /// True when the scroll view under the pointer has something to scroll
@@ -141,68 +153,96 @@ struct SwipeNavigation: NSViewRepresentable {
             return false
         }
 
-        // MARK: - Going and sliding
+        // MARK: - The page follows the fingers
 
-        private func navigate(_ direction: SwipeDirection) {
-            // One page at a time: a swipe during the slide is not another.
-            guard slidingPage == nil else { return }
-            guard let host = window?.contentView else {
-                _ = go(direction)
-                return
-            }
-            // The picture is taken before going: afterwards the window shows
-            // the other page.
-            let area = host.bounds
-            let picture = Self.picture(of: host, in: area)
-            guard go(direction) else {
+        /// Moves the page with the fingers, slower and slower as it goes,
+        /// and shows the arrow on the side it uncovers.
+        private func follow() {
+            guard let page else { return }
+            let distance = recognizer.distance
+            let direction: SwipeDirection = distance > 0 ? .back : .forward
+            guard distance != 0, canGo(direction) else {
+                if offset != 0 { setOffset(0) }
                 indicator.hide()
                 return
             }
-            if let picture { slide(picture, over: area, in: host, direction: direction) }
+            // Resists more and more: never more than 40 % of the width.
+            let limit = page.bounds.width * 0.4
+            let moved = limit * CGFloat(tanh(abs(distance) / Double(limit)))
+            setOffset(distance > 0 ? moved : -moved)
+
+            if indicator.superview !== page { indicator.attach(to: page) }
+            // The arrow does not move with the page.
+            indicator.frame = page.bounds.offsetBy(dx: -offset, dy: 0)
+            indicator.update(progress: recognizer.progress)
         }
 
-        /// A picture of a part of a view, as it looks now.
-        static func picture(of view: NSView, in area: NSRect) -> NSImage? {
-            guard area.width > 1, area.height > 1,
-                  let rep = view.bitmapImageRepForCachingDisplay(in: area)
-            else { return nil }
-            view.cacheDisplay(in: area, to: rep)
-            let image = NSImage(size: area.size)
-            image.addRepresentation(rep)
-            return image
+        private func setOffset(_ value: CGFloat) {
+            guard let layer = page?.layer else { return }
+            offset = value
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            layer.sublayerTransform = CATransform3DMakeTranslation(value, 0, 0)
+            CATransaction.commit()
         }
 
-        /// Lays the picture of the page that was shown over the window and
-        /// slides it out: to the right after a "back", to the left after a
-        /// "forward". The page that is shown now appears from under it.
-        private func slide(_ picture: NSImage, over area: NSRect, in host: NSView, direction: SwipeDirection) {
-            // Clips the picture to the area, so that it does not slide over
-            // the sidebar.
-            let clip = NSView(frame: area)
-            clip.wantsLayer = true
-            clip.layer?.masksToBounds = true
-            let page = NSImageView(frame: NSRect(origin: .zero, size: area.size))
-            page.image = picture
-            page.imageScaling = .scaleNone
-            page.wantsLayer = true
-            clip.addSubview(page)
-            host.addSubview(clip, positioned: .above, relativeTo: nil)
-            slidingPage = clip
-            // The arrow stays above the page and goes away with it.
-            indicator.attach(to: host)
-            indicator.update(progress: direction == .back ? 1 : -1)
-            indicator.hide(duration: Self.slideDuration)
+        /// Slides the page to `value`, then calls `completion`.
+        private func animateOffset(
+            from start: CGFloat? = nil,
+            to value: CGFloat,
+            duration: CFTimeInterval,
+            timing: CAMediaTimingFunctionName,
+            completion: @escaping @MainActor () -> Void
+        ) {
+            guard let layer = page?.layer else {
+                completion()
+                return
+            }
+            let from = start.map { CATransform3DMakeTranslation($0, 0, 0) }
+                ?? layer.presentation()?.sublayerTransform ?? layer.sublayerTransform
+            let to = CATransform3DMakeTranslation(value, 0, 0)
+            offset = value
+            CATransaction.begin()
+            CATransaction.setCompletionBlock {
+                DispatchQueue.main.async { completion() }
+            }
+            let animation = CABasicAnimation(keyPath: "sublayerTransform")
+            animation.fromValue = NSValue(caTransform3D: from)
+            animation.toValue = NSValue(caTransform3D: to)
+            animation.duration = duration
+            animation.timingFunction = CAMediaTimingFunction(name: timing)
+            layer.sublayerTransform = to
+            layer.add(animation, forKey: "swipe")
+            CATransaction.commit()
+        }
 
-            let distance = direction == .back ? area.width : -area.width
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = Self.slideDuration
-                context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-                page.animator().setFrameOrigin(NSPoint(x: distance, y: 0))
-                page.animator().alphaValue = 0.4
-            } completionHandler: { [weak self] in
-                MainActor.assumeIsolated {
-                    clip.removeFromSuperview()
-                    self?.slidingPage = nil
+        /// Not far enough: the page goes back into place.
+        private func springBack() {
+            indicator.hide()
+            guard offset != 0 else { return }
+            isAnimating = true
+            animateOffset(to: 0, duration: 0.22, timing: .easeOut) { [weak self] in
+                self?.isAnimating = false
+            }
+        }
+
+        /// Far enough: the page leaves on the side of the swipe, the other
+        /// page is shown and comes in from the other side.
+        private func finish(_ direction: SwipeDirection) {
+            guard let page else {
+                _ = go(direction)
+                return
+            }
+            isAnimating = true
+            indicator.hide(duration: 0.12)
+            let width = page.bounds.width
+            let out: CGFloat = direction == .back ? width : -width
+            animateOffset(to: out, duration: 0.16, timing: .easeIn) { [weak self] in
+                guard let self else { return }
+                _ = self.go(direction)
+                // The new page starts a little off, on the other side.
+                self.animateOffset(from: -out * 0.3, to: 0, duration: 0.24, timing: .easeOut) { [weak self] in
+                    self?.isAnimating = false
                 }
             }
         }

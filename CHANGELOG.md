@@ -4,6 +4,13 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 
 ## [Non publié]
 
+## [0.31.4] - 2026-11-24
+
+### Modifié
+- Le balayage à deux doigts fait bouger toute la page avec les doigts, comme dans Safari : la barre latérale et la liste glissent sur le côté (la barre d'outils reste en place) et la flèche apparaît dans la place libérée, au bord gauche pour « précédent » ou droit pour « suivant ». La page résiste de plus en plus à mesure qu'on tire.
+- Quand on lève les doigts assez loin, la page part de ce côté et l'autre arrive du côté opposé. Sinon, elle revient en place, et revenir en arrière avant de lever les doigts annule le balayage.
+- Plus de photo de la page qui glisse : ce sont les vraies vues qui bougent, ce qui évitait une barre latérale blanche pendant l'animation.
+
 ## [0.31.3] - 2026-11-24
 
 ### Corrigé

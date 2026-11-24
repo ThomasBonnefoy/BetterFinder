@@ -20,7 +20,7 @@ L'idée de départ : garder les **lecteurs réseau toujours visibles dans la bar
 - **Corbeille** dans la barre latérale et dans « Ce Mac » : on y glisse des fichiers, on la vide avec confirmation. Pour en voir le contenu, macOS demande d'ajouter BetterFinder dans Réglages Système > Confidentialité et sécurité > Accès complet au disque
 - Menu contextuel au clic droit, avec « Ouvrir avec » (les applications compatibles, « Toutes les applications » installées, ou « Autre… ») et « Ouvrir dans le terminal » sur tout dossier (Ghostty, iTerm, Warp ou Terminal, au choix dans les réglages)
 - Barre d'adresse : fil d'Ariane cliquable, ou chemin à saisir (`Cmd+L`)
-- Précédent, suivant, dossier parent, et balayage à deux doigts vers la droite ou la gauche sur le pavé tactile, n'importe où dans la fenêtre et animé, comme dans Chrome
+- Précédent, suivant, dossier parent, et balayage à deux doigts vers la droite ou la gauche sur le pavé tactile, n'importe où dans la fenêtre : la page suit les doigts, comme dans Safari et Chrome
 - Raccourcis de l'Explorateur Windows adaptés au Mac
 - **Barre d'outils personnalisable** : menu Présentation > « Personnaliser la barre d'outils… » ou clic droit sur un bouton, pour choisir ses boutons et leur ordre ; un bouton « Nouveau fichier » crée un document texte en un clic
 - Panneau d'aperçu (`Option+P`) : aperçu Quick Look et détails de l'élément sélectionné
