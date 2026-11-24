@@ -38,6 +38,7 @@ struct BrowserWindow: View {
             DispatchQueue.main.async { self.window = window }
         })
         .task {
+            TabSpringLoading.start()
             driveMonitor.start()
             model.attach(driveMonitor)
             model.tabOpener = { location in
