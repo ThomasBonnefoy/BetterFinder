@@ -89,4 +89,32 @@ import Testing
         _ = recognizer.add(dx: 200, dy: 0)
         #expect(recognizer.progress == 0)
     }
+
+    @Test func theSwipeCountsWhenTheFingersLift() {
+        var recognizer = SwipeRecognizer()
+        recognizer.begin()
+        _ = swipe(&recognizer, dx: 60)
+        let direction = recognizer.end()
+        #expect(direction == .back)
+        // Once: lifting again answers nothing.
+        let again = recognizer.end()
+        #expect(again == nil)
+    }
+
+    @Test func aSwipeThatDidNotGoFarEnoughDoesNotCountWhenLifted() {
+        var recognizer = SwipeRecognizer()
+        recognizer.begin()
+        _ = recognizer.add(dx: 40, dy: 0)
+        let direction = recognizer.end()
+        #expect(direction == nil)
+    }
+
+    @Test func aNewGestureForgetsTheArmedSwipe() {
+        var recognizer = SwipeRecognizer()
+        recognizer.begin()
+        _ = swipe(&recognizer, dx: -60)
+        recognizer.begin()
+        let direction = recognizer.end()
+        #expect(direction == nil)
+    }
 }

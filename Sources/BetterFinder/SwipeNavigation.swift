@@ -97,14 +97,18 @@ struct SwipeNavigation: NSViewRepresentable {
             // "Natural" scrolling moves the content with the fingers; the
             // other setting moves it against them.
             let sign: Double = event.isDirectionInvertedFromDevice ? 1 : -1
-            let answer = recognizer.add(dx: Double(event.scrollingDeltaX) * sign, dy: Double(event.scrollingDeltaY) * sign)
-            if event.phase.contains(.ended) || event.phase.contains(.cancelled) {
+            _ = recognizer.add(dx: Double(event.scrollingDeltaX) * sign, dy: Double(event.scrollingDeltaY) * sign)
+            if event.phase.contains(.cancelled) {
                 recognizer.end()
-            }
-            if let answer {
-                navigate(answer)
-            } else if event.phase.contains(.ended) || event.phase.contains(.cancelled) {
                 indicator.hide()
+            } else if event.phase.contains(.ended) {
+                // Like Chrome: it goes when the fingers lift, if the swipe
+                // went far enough.
+                if let direction = recognizer.end() {
+                    navigate(direction)
+                } else {
+                    indicator.hide()
+                }
             } else {
                 showProgress()
             }
@@ -185,11 +189,9 @@ struct SwipeNavigation: NSViewRepresentable {
             host.addSubview(clip, positioned: .above, relativeTo: nil)
             slidingPage = clip
             // The arrow stays above the page and goes away with it.
-            if indicator.superview === host {
-                indicator.attach(to: host)
-                indicator.update(progress: direction == .back ? 1 : -1)
-                indicator.hide(duration: Self.slideDuration)
-            }
+            indicator.attach(to: host)
+            indicator.update(progress: direction == .back ? 1 : -1)
+            indicator.hide(duration: Self.slideDuration)
 
             let distance = direction == .back ? area.width : -area.width
             NSAnimationContext.runAnimationGroup { context in

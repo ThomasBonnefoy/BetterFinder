@@ -23,6 +23,8 @@ public struct SwipeRecognizer: Sendable {
     private var finished = false
     /// The gesture went up or down: it is a scroll.
     private var rejected = false
+    /// Where the swipe went far enough, waiting for the fingers to lift.
+    private var armed: SwipeDirection?
 
     public init(threshold: Double = 100, dominance: Double = 2) {
         self.threshold = threshold
@@ -35,6 +37,7 @@ public struct SwipeRecognizer: Sendable {
         vertical = 0
         finished = false
         rejected = false
+        armed = nil
     }
 
     /// How far the swipe has gone, from -1 to 1: 1 when it is far enough to
@@ -46,7 +49,8 @@ public struct SwipeRecognizer: Sendable {
     }
 
     /// The fingers moved. Answers once per gesture, as soon as the swipe is
-    /// clear: far enough, and more sideways than vertical.
+    /// clear: far enough, and more sideways than vertical. The swipe is then
+    /// "armed": it counts when the fingers lift (`end()`).
     public mutating func add(dx: Double, dy: Double) -> SwipeDirection? {
         guard !finished else { return nil }
         horizontal += dx
@@ -59,11 +63,18 @@ public struct SwipeRecognizer: Sendable {
         }
         guard abs(horizontal) >= threshold, abs(horizontal) >= abs(vertical) * dominance else { return nil }
         finished = true
-        return horizontal > 0 ? .back : .forward
+        armed = horizontal > 0 ? .back : .forward
+        return armed
     }
 
-    /// The fingers left the trackpad.
-    public mutating func end() {
-        finished = true
+    /// The fingers left the trackpad. Answers the direction when the swipe
+    /// went far enough, like Chrome, which goes when the fingers lift.
+    @discardableResult
+    public mutating func end() -> SwipeDirection? {
+        defer {
+            finished = true
+            armed = nil
+        }
+        return armed
     }
 }

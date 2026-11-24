@@ -4,6 +4,11 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 
 ## [Non publié]
 
+## [0.31.3] - 2026-11-24
+
+### Corrigé
+- Les flèches du balayage ne se voyaient pas : la page changeait dès que les doigts avaient parcouru assez de distance, soit au bout d'une fraction de seconde, avant que la flèche ait eu le temps d'apparaître. Comme dans Chrome, la flèche reste maintenant visible tant que les doigts sont posés, et la page ne change qu'au moment où ils se lèvent, si le balayage est allé assez loin. Revenir en arrière avant de lever les doigts n'annule pas un balayage déjà assez long, mais un balayage trop court ne fait rien.
+
 ## [0.31.2] - 2026-11-24
 
 ### Modifié
