@@ -57,6 +57,31 @@ import BetterFinderCore
         #expect(Set(opened?.0 ?? []) == model.selection)
     }
 
+    @Test func findsEveryApplicationInTheFoldersAndTheirSubfolders() throws {
+        defer { try? files.removeItem(at: root) }
+        let apps = root.appending(path: "Apps", directoryHint: .isDirectory)
+        for path in ["Zed.app", "alpha.app", "Utilities/Terminal.app", "Vendor/Deep.app", "Vendor/A/TooDeep.app"] {
+            try files.createDirectory(at: apps.appending(path: path), withIntermediateDirectories: true)
+        }
+        // Inside an application, nothing is searched.
+        try files.createDirectory(at: apps.appending(path: "Zed.app/Contents/Inner.app"), withIntermediateDirectories: true)
+
+        let found = OpenWith.installedApplications(in: [apps, apps])
+
+        #expect(found.map(\.name) == ["alpha", "Deep", "Terminal", "Zed"])
+    }
+
+    @Test func aMissingFolderIsSkipped() {
+        let found = OpenWith.installedApplications(in: [URL(filePath: "/nonexistent-\(UUID().uuidString)")])
+        #expect(found.isEmpty)
+    }
+
+    @Test func theSystemApplicationsAreListed() {
+        let names = OpenWith.installedApplications(in: OpenWith.applicationFolders).map(\.name)
+        #expect(names.contains("Safari"))
+        #expect(names.count > 30)
+    }
+
     @Test func aFolderCannotBeOpenedWithAnApplication() async throws {
         defer { try? files.removeItem(at: root) }
         let model = try await loadedModel()

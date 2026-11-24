@@ -126,22 +126,32 @@ final class FileContextMenu: NSObject, NSMenuDelegate {
         let submenu = NSMenu()
         submenu.autoenablesItems = false
         for app in model.applicationsForSelection() {
-            let entry = NSMenuItem(
-                title: app.isDefault ? "\(app.name) (par défaut)" : app.name,
-                action: #selector(menuOpenWith(_:)),
-                keyEquivalent: ""
-            )
-            entry.target = self
-            entry.representedObject = app.url
-            let icon = NSWorkspace.shared.icon(forFile: app.url.path)
-            icon.size = NSSize(width: 16, height: 16)
-            entry.image = icon
-            submenu.addItem(entry)
+            submenu.addItem(applicationItem(app, title: app.isDefault ? "\(app.name) (par défaut)" : app.name))
         }
         if submenu.numberOfItems > 0 { submenu.addItem(.separator()) }
+
+        // Every application, not only the ones that claim the file's type.
+        let all = NSMenuItem(title: "Toutes les applications", action: nil, keyEquivalent: "")
+        let allMenu = NSMenu()
+        allMenu.autoenablesItems = false
+        for app in model.allApplications() {
+            allMenu.addItem(applicationItem(app, title: app.name))
+        }
+        all.submenu = allMenu
+        submenu.addItem(all)
         submenu.addItem(item("Autre…", #selector(menuOpenWithOther)))
         parent.submenu = submenu
         return parent
+    }
+
+    private func applicationItem(_ app: OpenWithApp, title: String) -> NSMenuItem {
+        let entry = NSMenuItem(title: title, action: #selector(menuOpenWith(_:)), keyEquivalent: "")
+        entry.target = self
+        entry.representedObject = app.url
+        let icon = NSWorkspace.shared.icon(forFile: app.url.path)
+        icon.size = NSSize(width: 16, height: 16)
+        entry.image = icon
+        return entry
     }
 
     private func item(_ title: String, _ action: Selector, enabled: Bool = true) -> NSMenuItem {
