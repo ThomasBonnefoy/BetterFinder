@@ -22,6 +22,7 @@ struct BrowserWindow: View {
                 Divider()
                 StatusBar(model: model)
             }
+            .background(SwipeNavigation(back: { model.goBack() }, forward: { model.goForward() }))
             .navigationTitle(model.title)
             .toolbar(removing: .title)
             .toolbar {
