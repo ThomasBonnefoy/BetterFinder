@@ -8,6 +8,8 @@
 	<string>BetterFinder</string>
 	<key>CFBundleExecutable</key>
 	<string>BetterFinder</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
 	<string>com.thomasbonnefoy.BetterFinder</string>
 	<key>CFBundlePackageType</key>
