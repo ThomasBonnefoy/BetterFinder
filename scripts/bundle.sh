@@ -20,8 +20,10 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/fr.lproj"
 cp "$BIN/BetterFinder" "$APP/Contents/MacOS/BetterFinder"
 sed -e "s/__VERSION__/$VERSION/g" -e "s/__BUILD__/$BUILD/g" \
     Resources/Info.plist.template > "$APP/Contents/Info.plist"
-# Same icon as the Finder.
-cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+# Same icon as the Finder. Assets.car is the Finder's own layered icon, so it
+# follows the appearance settings (light, dark, tinted, clear) like the Finder's
+# does; AppIcon.icns is the fallback for older systems.
+cp Resources/AppIcon.icns Resources/Assets.car "$APP/Contents/Resources/"
 # An (even empty) fr.lproj makes macOS show the standard menus in French.
 printf '/* French is the only localization. */\n' \
     > "$APP/Contents/Resources/fr.lproj/InfoPlist.strings"
