@@ -98,7 +98,7 @@ final class BrowserModel {
     let sidebarTree: SidebarTreeModel
     /// Opens a folder, or the computer's overview, in a new tab. Set by the
     /// window.
-    @ObservationIgnored var tabOpener: (@MainActor (BrowserLocation) -> Void)?
+    @ObservationIgnored var tabOpener: (@MainActor (BrowserLocation, URL?) -> Void)?
 
     @ObservationIgnored private var allItems: [FileItem] = []
     @ObservationIgnored private var searchItems: [FileItem] = []
@@ -199,15 +199,28 @@ final class BrowserModel {
     /// Loads the first folder. Called once, when the window appears.
     /// `folder` replaces the one given at creation: a tab is told what to
     /// show after its window has been created.
-    func start(at folder: URL? = nil, onComputer: Bool = false) {
+    func start(at folder: URL? = nil, selecting item: URL? = nil, onComputer: Bool = false) {
         guard !hasStarted else { return }
         hasStarted = true
         if onComputer {
             history = NavigationHistory(start: .computer)
         } else if let folder {
             history = NavigationHistory(start: .folder(Self.normalized(folder)))
+            pendingSelection = item.map { [Self.normalized($0)] } ?? []
         }
         load(resetContent: true)
+    }
+
+    /// True while the window still shows the page it opened on and the user
+    /// has not gone anywhere: a place asked from outside can take it over
+    /// instead of opening a tab next to an empty window.
+    var isUntouched: Bool {
+        hasStarted && location == .computer && !canGoBack && !canGoForward
+    }
+
+    /// Shows what another app asked for (a folder, or an item in its folder).
+    func show(_ request: OpenRequest) {
+        navigate(to: request.folder, selecting: request.item.map(Self.normalized))
     }
 
     // MARK: - Tabs
@@ -217,11 +230,11 @@ final class BrowserModel {
     func newTab() {
         tabOpener?(AppSettings.opensOnComputer
             ? .computer
-            : .folder(Self.normalized(FileManager.default.homeDirectoryForCurrentUser)))
+            : .folder(Self.normalized(FileManager.default.homeDirectoryForCurrentUser)), nil)
     }
 
-    func openInNewTab(_ url: URL) {
-        tabOpener?(.folder(Self.normalized(url)))
+    func openInNewTab(_ url: URL, selecting item: URL? = nil) {
+        tabOpener?(.folder(Self.normalized(url)), item.map(Self.normalized))
     }
 
     /// True when the selection is made of folders only.
