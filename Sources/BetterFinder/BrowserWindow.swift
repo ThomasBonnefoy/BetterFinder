@@ -55,6 +55,7 @@ struct BrowserWindow: View {
             // First: the tab bar decides about its "+" when it is created.
             WindowTabs.removeNewTabButton(from: window)
             WindowTabs.adopt(window)
+            TabSpringLoading.register(model, for: window)
             DispatchQueue.main.async { self.window = window }
         })
         .task {

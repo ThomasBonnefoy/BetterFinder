@@ -1,14 +1,13 @@
 import AppKit
 import BetterFinderCore
 
-/// Opens a tab when files are dragged over it and held there, like the Finder
-/// does, so that files can be dragged from one tab to another: drag them to
-/// the tab, wait a moment, and the tab comes to the front, ready to take
-/// them.
+/// Files dragged over a tab: they can be dropped right on it, into the folder
+/// it shows, and holding them there opens the tab, like the Finder does, to
+/// drop them into one of its sub-folders.
 ///
-/// The tab bar is the one of macOS, and it takes no part in a drag: no view
-/// of it can be given as a place to drop. So nothing is registered anywhere:
-/// while files are being dragged, a timer looks at where the pointer is.
+/// The tab bar is the one of macOS, and it takes no part in a drag. So while
+/// files are being dragged, a timer looks at where the pointer is, and lays a
+/// view over each tab to receive them.
 ///
 /// This relies on the names of AppKit's own views (`NSTabBar`, `NSTabButton`);
 /// when they are not found, the tabs just do not open by themselves.
@@ -20,6 +19,13 @@ enum TabSpringLoading {
     /// a different one means that something is being dragged now, and not
     /// that the pasteboard still holds an old drag.
     private static var idleChangeCount = NSPasteboard(name: .drag).changeCount
+
+    /// What each browser window shows, to know where a drop on its tab goes.
+    private static let models = NSMapTable<NSWindow, BrowserModel>.weakToWeakObjects()
+
+    static func register(_ model: BrowserModel, for window: NSWindow) {
+        models.setObject(model, forKey: window)
+    }
 
     /// Starts watching, once for the whole app.
     static func start() {
@@ -45,10 +51,32 @@ enum TabSpringLoading {
             hover.reset()
             return
         }
+        addDropViews()
         let target = tabUnderPointer()
         if hover.update(target.map(ObjectIdentifier.init)), let target {
             target.tabGroup?.selectedWindow = target
         }
+    }
+
+    private static func addDropViews() {
+        for window in NSApp.windows where window.isVisible && (window.tabbedWindows?.count ?? 0) > 1 {
+            for button in tabButtons(of: window) where !button.subviews.contains(where: { $0 is TabDropView }) {
+                let view = TabDropView(frame: button.bounds)
+                view.autoresizingMask = [.width, .height]
+                button.addSubview(view)
+            }
+        }
+    }
+
+    /// The model and the folder of the tab whose button is `button`.
+    fileprivate static func destination(of button: NSView) -> (model: BrowserModel, folder: URL)? {
+        guard let window = button.window, let tabs = window.tabbedWindows else { return nil }
+        let buttons = tabButtons(of: window)
+        guard buttons.count == tabs.count, let index = buttons.firstIndex(of: button),
+              let model = models.object(forKey: tabs[index]),
+              let folder = model.dropFolder
+        else { return nil }
+        return (model, folder)
     }
 
     /// The window of the tab bar tab under the pointer, when it is not the
@@ -80,5 +108,51 @@ enum TabSpringLoading {
     private static func descendants(named name: String, of view: NSView) -> [NSView] {
         let own = NSStringFromClass(type(of: view)) == name ? [view] : []
         return own + view.subviews.flatMap { descendants(named: name, of: $0) }
+    }
+}
+
+/// Laid over a tab's button: takes the files dropped on it. Clicks go through
+/// it to the button.
+private final class TabDropView: NSView {
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        registerForDraggedTypes([.fileURL])
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not used")
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    private func urls(_ info: any NSDraggingInfo) -> [URL] {
+        info.draggingPasteboard.readObjects(
+            forClasses: [NSURL.self],
+            options: [.urlReadingFileURLsOnly: true]
+        ) as? [URL] ?? []
+    }
+
+    private func operation(_ info: any NSDraggingInfo) -> NSDragOperation {
+        guard let button = superview,
+              let folder = TabSpringLoading.destination(of: button)?.folder,
+              let mode = BrowserModel.dropMode(for: urls(info), into: folder)
+        else { return [] }
+        return mode == .copy ? .copy : .move
+    }
+
+    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        operation(sender)
+    }
+
+    override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        operation(sender)
+    }
+
+    override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        guard let button = superview,
+              let destination = TabSpringLoading.destination(of: button)
+        else { return false }
+        return destination.model.drop(urls(sender), into: destination.folder)
     }
 }

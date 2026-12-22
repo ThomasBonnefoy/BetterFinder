@@ -623,6 +623,9 @@ final class BrowserModel {
         displayedDriveID == nil ? currentURL : nil
     }
 
+    /// Where files dropped on this window's tab go.
+    var dropFolder: URL? { operationFolder }
+
     /// Whether files can be dropped on the list itself.
     var canDropIntoCurrentFolder: Bool {
         operationFolder != nil
