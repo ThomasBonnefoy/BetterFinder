@@ -5,6 +5,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 ## [Non publié]
 
 ### Corrigé
+- Lecteurs réseau : quand l'agent de connexion de macOS (`NetAuthSysAgent`) est bloqué et que la connexion reste sur « Connexion… », BetterFinder le relance au bout de 15 secondes et réessaie.
 - Sécurité : parcourir un dossier contenant un dépôt Git téléchargé ne peut plus lancer de commande. Git lisait la configuration du dépôt (`core.fsmonitor`), qui peut désigner un programme exécuté par `git status` ; cette option est maintenant désactivée à chaque appel.
 - Sécurité : un mot de passe écrit dans l'adresse d'un lecteur réseau (`smb://utilisateur:motdepasse@serveur/partage`) n'est plus enregistré en clair dans `drives.json` ni affiché dans la barre latérale. Il est retiré de l'adresse, l'utilisateur est gardé, et macOS demande le mot de passe pour le mettre dans le Trousseau. Un fichier écrit par une version précédente est nettoyé à l'ouverture. Le fichier n'est lisible que par son propriétaire.
 - Sécurité : l'app est signée avec le Hardened Runtime (`--options runtime`), la seule exception demandée étant l'envoi d'événements Apple au Finder pour « Remettre » (`Resources/BetterFinder.entitlements`).

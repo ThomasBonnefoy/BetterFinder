@@ -61,7 +61,7 @@ public final class DriveMonitor {
     public init(
         store: NetworkDriveStore = NetworkDriveStore(),
         probe: any ReachabilityProbing = TCPReachabilityProbe(),
-        mounter: any DriveMounting = NetFSMountService(),
+        mounter: any DriveMounting = RecoveringMountService(),
         mountTable: @escaping @Sendable () -> [MountEntry] = { MountTable.current() }
     ) {
         self.store = store
