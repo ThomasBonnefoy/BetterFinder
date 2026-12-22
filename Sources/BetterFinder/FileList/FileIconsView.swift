@@ -154,6 +154,11 @@ final class FileIconItem: NSCollectionViewItem {
         didSet { updateSelectionAppearance() }
     }
 
+    /// Set by the grid while files are dragged over this folder.
+    override var highlightState: NSCollectionViewItem.HighlightState {
+        didSet { updateSelectionAppearance() }
+    }
+
     override func loadView() {
         view = ClickableView { [weak self] in self?.onOpen?() }
         view.wantsLayer = true
@@ -165,6 +170,8 @@ final class FileIconItem: NSCollectionViewItem {
 
         icon.imageScaling = .scaleProportionallyUpOrDown
         icon.translatesAutoresizingMaskIntoConstraints = false
+        // See `FileCellView`: the image view must not take the drags.
+        icon.unregisterDraggedTypes()
         view.addSubview(icon)
 
         label.alignment = .center
@@ -238,9 +245,12 @@ final class FileIconItem: NSCollectionViewItem {
 
     private func updateSelectionAppearance() {
         guard isViewLoaded else { return }
-        background.layer?.backgroundColor = isSelected
-            ? NSColor.unemphasizedSelectedContentBackgroundColor.withAlphaComponent(0.6).cgColor
-            : NSColor.clear.cgColor
+        let isDropTarget = highlightState == .asDropTarget
+        background.layer?.backgroundColor = isDropTarget
+            ? NSColor.controlAccentColor.withAlphaComponent(0.35).cgColor
+            : isSelected
+                ? NSColor.unemphasizedSelectedContentBackgroundColor.withAlphaComponent(0.6).cgColor
+                : NSColor.clear.cgColor
         if label.isEditable { return }
         label.layer?.backgroundColor = isSelected ? NSColor.controlAccentColor.cgColor : NSColor.clear.cgColor
         label.textColor = isSelected ? .alternateSelectedControlTextColor : .labelColor

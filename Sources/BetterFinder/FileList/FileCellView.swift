@@ -46,6 +46,9 @@ final class FileCellView: NSTableCellView {
             let icon = NSImageView()
             icon.translatesAutoresizingMaskIntoConstraints = false
             icon.imageScaling = .scaleProportionallyUpOrDown
+            // An image view takes drags for itself, to receive a new picture:
+            // files dropped on the icon of a folder would never reach it.
+            icon.unregisterDraggedTypes()
             addSubview(icon)
             imageView = icon
             constraints += [
