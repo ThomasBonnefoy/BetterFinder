@@ -17,10 +17,17 @@ struct BrowserWindow: View {
             SidebarView(model: model)
                 .navigationSplitViewColumnWidth(min: 170, ideal: 210, max: 320)
         } detail: {
-            VStack(spacing: 0) {
-                FileListView(model: model)
-                Divider()
-                StatusBar(model: model)
+            HStack(spacing: 0) {
+                VStack(spacing: 0) {
+                    FileListView(model: model)
+                    Divider()
+                    StatusBar(model: model)
+                }
+                // A drive's page has nothing to describe.
+                if model.showsPreviewPane, model.displayedDriveID == nil {
+                    Divider()
+                    PreviewPane(model: model)
+                }
             }
             .background(SwipeNavigation(
                 canGo: { $0 == .back ? model.canGoBack : model.canGoForward },
@@ -86,6 +93,12 @@ struct BrowserWindow: View {
         }
         // A disk or a share was mounted or ejected: check the drives again.
         .onChange(of: volumeStore.volumes) { driveMonitor.scheduleRefresh() }
+        // Ejected from here, from the Finder or pulled out.
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didUnmountNotification)) { note in
+            if let volume = note.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL {
+                model.volumeWasUnmounted(volume)
+            }
+        }
         // A drive went online or offline: the window may have to switch
         // between its content and its "unavailable" page.
         .onChange(of: driveMonitor.statuses) { model.driveStatusesChanged() }

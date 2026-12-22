@@ -42,6 +42,7 @@ public struct ToolbarLayout: Equatable, Sendable {
     /// What a new user sees.
     public static let standardItems: [String] = [
         "back", "forward", "up", "address", "viewMode", "reload", "newTab", "newFile", "search",
+        "previewPane",
     ]
 
     public static let standard = ToolbarLayout(items: standardItems)

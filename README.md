@@ -24,7 +24,9 @@ L'idée de départ : garder les **lecteurs réseau toujours visibles dans la bar
 - Précédent, suivant, dossier parent, et balayage à deux doigts vers la droite ou la gauche sur le pavé tactile, n'importe où dans la fenêtre : les fichiers suivent les doigts, comme dans Safari et Chrome
 - Raccourcis de l'Explorateur Windows adaptés au Mac
 - **Barre d'outils personnalisable** : menu Présentation > « Personnaliser la barre d'outils… » ou clic droit sur un bouton, pour choisir ses boutons et leur ordre ; un bouton « Nouveau fichier » crée un document texte en un clic
-- Panneau d'aperçu (`Option+P`) : aperçu Quick Look et détails de l'élément sélectionné
+- Panneau d'informations (`Option+P`) : aperçu Quick Look et détails de l'élément sélectionné ou du dossier affiché
+- Clés USB, disques externes et images disque : éjection depuis la barre latérale ou « Ce Mac »
+- Sections de la barre latérale réorganisables (glisser un titre, ou clic droit)
 - Renommage par lot (numéroter, chercher et remplacer, préfixe et suffixe) avec aperçu
 - Remettre un élément de la corbeille à sa place (via le Finder)
 - Compresser en zip, sans le dossier `__MACOSX` des archives du Finder
@@ -76,7 +78,7 @@ Le mot de passe est demandé par macOS à la première connexion et rangé dans 
 | Présentation détails, icônes | `Cmd+1`, `Cmd+2` |
 | Coup d'œil | `Espace` ou `Cmd+Y` |
 | Propriétés | `Cmd+I` ou `Option+Entrée` |
-| Panneau d'aperçu | `Option+P` |
+| Panneau d'informations | `Option+P` |
 | Ouvrir dans le terminal | `Cmd+Option+T` |
 | Ajouter un lecteur réseau | `Cmd+K` |
 | Actualiser | `Cmd+R` ou `F5` |

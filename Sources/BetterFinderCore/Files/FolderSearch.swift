@@ -43,29 +43,29 @@ public enum FolderSearch {
             queue.async {
                 var options: FileManager.DirectoryEnumerationOptions = [.skipsPackageDescendants]
                 if !showHidden { options.insert(.skipsHiddenFiles) }
-                guard let enumerator = FileManager.default.enumerator(
-                    at: root,
-                    includingPropertiesForKeys: nil,
-                    options: options,
-                    errorHandler: { _, _ in true }
-                ) else {
-                    continuation.finish()
-                    return
-                }
-
                 var batch: [FileItem] = []
                 var found = 0
                 var lastSent = Date()
-                for case let url as URL in enumerator {
-                    if cancelled.withLock({ $0 }) { return }
-                    guard matches(url.lastPathComponent, terms: terms) else { continue }
-                    batch.append(DirectoryLoader.makeItem(url))
-                    found += 1
-                    if found >= resultLimit { break }
-                    if batch.count >= 100 || Date().timeIntervalSince(lastSent) > 0.2 {
-                        continuation.yield(batch)
-                        batch = []
-                        lastSent = Date()
+                // "Applications" also holds the apps of the system folder.
+                for folder in [root, DirectoryLoader.companion(of: root)].compactMap({ $0 }) {
+                    guard found < resultLimit, let enumerator = FileManager.default.enumerator(
+                        at: folder,
+                        includingPropertiesForKeys: nil,
+                        options: options,
+                        errorHandler: { _, _ in true }
+                    ) else { continue }
+
+                    for case let url as URL in enumerator {
+                        if cancelled.withLock({ $0 }) { return }
+                        guard matches(url.lastPathComponent, terms: terms) else { continue }
+                        batch.append(DirectoryLoader.makeItem(url))
+                        found += 1
+                        if found >= resultLimit { break }
+                        if batch.count >= 100 || Date().timeIntervalSince(lastSent) > 0.2 {
+                            continuation.yield(batch)
+                            batch = []
+                            lastSent = Date()
+                        }
                     }
                 }
                 if !batch.isEmpty { continuation.yield(batch) }

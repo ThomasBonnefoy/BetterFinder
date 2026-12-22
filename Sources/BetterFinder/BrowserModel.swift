@@ -31,6 +31,8 @@ final class BrowserModel {
     /// allow the app to (the Trash, for instance, before "Full Disk Access").
     private(set) var accessDenied = false
     var selection: Set<URL> = []
+    /// The folder or disk whose tile is selected on the computer's overview.
+    var computerSelection: URL?
     /// What Git says about the folder shown, when it is in a working tree
     /// on a local disk.
     private(set) var gitInfo: GitInfo?
@@ -390,6 +392,53 @@ final class BrowserModel {
     func showSelectionInItsFolder() {
         guard selection.count == 1, let url = selection.first else { return }
         navigate(to: url.deletingLastPathComponent(), selecting: url)
+    }
+
+    // MARK: - Ejecting
+
+    /// Unmounts a volume and ejects its disk. A parameter so that tests do
+    /// not eject anything.
+    @ObservationIgnored var ejector: @Sendable (URL) async throws -> Void = { url in
+        try await FileManager.default.unmountVolume(at: url, options: [.allPartitionsAndEjectDisk, .withoutUI])
+    }
+
+    func eject(_ volume: VolumeInfo) {
+        runningOperations += 1
+        activity = "Éjection de « \(volume.name) »…"
+        // A preview of one of its files would keep the disk busy.
+        if let current = currentURL, Self.isInside(current, volume.url) {
+            selection = []
+        }
+        Task {
+            var failure: Error?
+            do {
+                try await ejector(volume.url)
+            } catch {
+                failure = error
+            }
+            runningOperations -= 1
+            if runningOperations == 0 { activity = nil }
+            if let failure {
+                alert = OperationAlert(
+                    title: "Impossible d'éjecter « \(volume.name) »",
+                    message: "Un fichier du disque est peut-être encore utilisé. \(failure.localizedDescription)"
+                )
+            } else {
+                volumeWasUnmounted(volume.url)
+            }
+        }
+    }
+
+    /// A disk went away: a window showing one of its folders goes back to
+    /// the computer's overview. Network drives have their own page.
+    func volumeWasUnmounted(_ volume: URL) {
+        let root = Self.normalized(volume)
+        guard root.path != "/",
+              let current = currentURL,
+              Self.isInside(current, root),
+              driveMonitor?.drive(containing: current) == nil
+        else { return }
+        showComputer()
     }
 
     // MARK: - Network drives

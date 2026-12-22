@@ -35,13 +35,38 @@ public enum DirectoryLoader {
         }
     }
 
+    /// The system folder whose content is shown with `url`'s own. macOS keeps
+    /// its apps apart, on the sealed system volume: the Finder shows both as
+    /// one "Applications", and so does this app.
+    static func companion(of url: URL) -> URL? {
+        switch url.standardizedFileURL.path {
+        case "/Applications": URL(filePath: "/System/Applications")
+        case "/Applications/Utilities": URL(filePath: "/System/Applications/Utilities")
+        default: nil
+        }
+    }
+
+    /// `own` followed by the entries of `added` whose name it does not have.
+    static func merged(_ own: [URL], with added: [URL]) -> [URL] {
+        let names = Set(own.map(\.lastPathComponent))
+        return own + added.filter { !names.contains($0.lastPathComponent) }
+    }
+
     /// Blocking variant of `load`. Never call it from the main thread.
     public static func loadSync(_ url: URL) throws -> DirectoryListing {
-        let urls = try FileManager.default.contentsOfDirectory(
+        var urls = try FileManager.default.contentsOfDirectory(
             at: url,
             includingPropertiesForKeys: Array(itemKeys),
             options: []
         )
+        if let companion = companion(of: url),
+           let added = try? FileManager.default.contentsOfDirectory(
+               at: companion,
+               includingPropertiesForKeys: Array(itemKeys),
+               options: []
+           ) {
+            urls = merged(urls, with: added)
+        }
         let isLocal = (try? url.resourceValues(forKeys: [.volumeIsLocalKey]))?.volumeIsLocal ?? true
         return DirectoryListing(url: url, items: urls.map(makeItem), isLocalVolume: isLocal)
     }
@@ -49,13 +74,19 @@ public enum DirectoryLoader {
     static func makeItem(_ url: URL) -> FileItem {
         let values = try? url.resourceValues(forKeys: itemKeys)
         var isDirectory = values?.isDirectory ?? false
+        var isPackage = values?.isPackage ?? false
+        var isHidden = values?.isHidden ?? false
         if values?.isSymbolicLink == true {
             // Resource values describe the link itself: look at its target so
-            // that a link to a folder can be browsed like a folder.
+            // that a link to a folder can be browsed like a folder, and a link
+            // to an app opens the app.
             let target = url.resolvingSymlinksInPath()
-            isDirectory = (try? target.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory ?? false
+            let targetValues = try? target.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
+            isDirectory = targetValues?.isDirectory ?? false
+            isPackage = targetValues?.isPackage ?? false
+            // Safari is such a link, flagged as hidden, which the Finder shows.
+            if url.path == "/Applications/Safari.app" { isHidden = false }
         }
-        let isPackage = values?.isPackage ?? false
         let name: String
         if isDirectory, !isPackage, let localized = values?.localizedName {
             name = localized
@@ -67,7 +98,7 @@ public enum DirectoryLoader {
             name: name,
             isDirectory: isDirectory,
             isPackage: isPackage,
-            isHidden: values?.isHidden ?? false,
+            isHidden: isHidden,
             size: isDirectory ? nil : values?.fileSize.map(Int64.init),
             modificationDate: values?.contentModificationDate,
             kind: values?.localizedTypeDescription ?? ""
