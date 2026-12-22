@@ -4,6 +4,9 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 
 ## [Non publié]
 
+### Ajouté
+- Transferts en cours : une copie ou un déplacement qui dure ouvre une fenêtre « Transferts en cours », et la barre d'état de toutes les fenêtres montre la progression des copies et des déplacements. Un clic affiche le détail de chacun (taille faite sur taille totale) avec un bouton pour l'arrêter ; ce qui est déjà transféré reste, le fichier entamé est retiré, et un déplacement arrêté garde l'original.
+
 ### Corrigé
 - Glisser-déposer : un fichier lâché sur l'icône d'un dossier (liste ou icônes) y va. L'image de l'icône prenait le dépôt pour elle et le refusait. En vue icônes, le dossier visé est maintenant surligné.
 - Lecteurs réseau : quand l'agent de connexion de macOS (`NetAuthSysAgent`) est bloqué et que la connexion reste sur « Connexion… », BetterFinder le relance au bout de 15 secondes et réessaie.

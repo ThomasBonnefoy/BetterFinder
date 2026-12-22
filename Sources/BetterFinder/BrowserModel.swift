@@ -885,9 +885,13 @@ final class BrowserModel {
 
         runningOperations += 1
         self.activity = activity
+        // Copies and moves can take long: they are listed, with their
+        // progress, in every window.
+        let transfer = TransferCenter.shared.begin(operation)
 
         Task {
-            let outcome = await executor.run(operation)
+            let outcome = await executor.run(operation, monitor: transfer?.monitor)
+            if let transfer { TransferCenter.shared.end(transfer) }
 
             runningOperations -= 1
             if runningOperations == 0 {
@@ -901,7 +905,7 @@ final class BrowserModel {
             }
             if let failure = outcome.failure {
                 present(failure)
-            } else {
+            } else if !outcome.isCancelled {
                 afterSuccess?()
             }
 

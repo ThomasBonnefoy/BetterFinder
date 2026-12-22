@@ -14,26 +14,38 @@ public struct FileOperationExecutor: Sendable {
         attributes: .concurrent
     )
 
+    /// Whether an item and a folder are on the same volume. A property so
+    /// that tests can act as if they were not.
+    var isSameVolume: @Sendable (URL, URL) -> Bool = { item, folder in
+        let key: Set<URLResourceKey> = [.volumeIdentifierKey]
+        guard let first = try? item.resourceValues(forKeys: key).volumeIdentifier,
+              let second = try? folder.resourceValues(forKeys: key).volumeIdentifier
+        else { return false }
+        return first.isEqual(second)
+    }
+
     public init(copySuffix: String = " - Copie") {
         self.copySuffix = copySuffix
     }
 
     /// Runs the operation away from the main thread.
-    public func run(_ operation: FileOperation) async -> FileOperationOutcome {
+    public func run(_ operation: FileOperation, monitor: TransferMonitor? = nil) async -> FileOperationOutcome {
         await withCheckedContinuation { continuation in
             Self.queue.async {
-                continuation.resume(returning: execute(operation))
+                continuation.resume(returning: execute(operation, monitor: monitor))
             }
         }
     }
 
     /// Blocking variant of `run`. Never call it from the main thread.
-    public func execute(_ operation: FileOperation) -> FileOperationOutcome {
+    ///
+    /// `monitor` follows the progress of a copy or a move, and stops it.
+    public func execute(_ operation: FileOperation, monitor: TransferMonitor? = nil) -> FileOperationOutcome {
         switch operation {
         case .copy(let sources, let folder):
-            return copy(sources, to: folder)
+            return copy(sources, to: folder, monitor: monitor ?? TransferMonitor())
         case .move(let sources, let folder):
-            return move(sources, to: folder)
+            return move(sources, to: folder, monitor: monitor ?? TransferMonitor())
         case .moveExact(let moves):
             return moveExact(moves)
         case .rename(let url, let newName):
@@ -55,10 +67,14 @@ public struct FileOperationExecutor: Sendable {
 
     // MARK: - Copy and move
 
-    private func copy(_ sources: [URL], to folder: URL) -> FileOperationOutcome {
-        let files = FileManager.default
+    private func copy(_ sources: [URL], to folder: URL, monitor: TransferMonitor) -> FileOperationOutcome {
+        let copier = ItemCopier(monitor: monitor)
+        let sizes = sources.map(copier.size(of:))
+        monitor.setTotal(sizes.reduce(0, +))
+        var done: Int64 = 0
         var created: [URL] = []
         var failure: FileOperationFailure?
+        var cancelled = false
 
         for (index, source) in sources.enumerated() {
             let remaining = Array(sources[index...])
@@ -72,8 +88,12 @@ public struct FileOperationExecutor: Sendable {
                 ? FileNaming.copyURL(for: name, in: folder, isDirectory: isDirectory, suffix: copySuffix)
                 : FileNaming.availableURL(for: name, in: folder, isDirectory: isDirectory)
             do {
-                try files.copyItem(at: source, to: destination)
+                try copier.copy(source, to: destination, base: done, size: sizes[index])
+                done += sizes[index]
                 created.append(destination)
+            } catch is ItemCopier.Cancelled {
+                cancelled = true
+                break
             } catch {
                 failure = Self.failure(error, url: source, remaining: remaining)
                 break
@@ -82,14 +102,22 @@ public struct FileOperationExecutor: Sendable {
         return FileOperationOutcome(
             affected: created,
             undo: created.isEmpty ? nil : .trash(created),
-            failure: failure
+            failure: failure,
+            isCancelled: cancelled
         )
     }
 
-    private func move(_ sources: [URL], to folder: URL) -> FileOperationOutcome {
+    private func move(_ sources: [URL], to folder: URL, monitor: TransferMonitor) -> FileOperationOutcome {
         let files = FileManager.default
+        let copier = ItemCopier(monitor: monitor)
+        // Within a volume a move is a rename, over at once: only what goes
+        // to another volume has bytes to count.
+        let sizes = sources.map { isSameVolume($0, folder) ? nil : Optional(copier.size(of: $0)) }
+        monitor.setTotal(sizes.reduce(0) { $0 + ($1 ?? 0) })
+        var transferred: Int64 = 0
         var done: [FileMove] = []
         var failure: FileOperationFailure?
+        var cancelled = false
 
         for (index, source) in sources.enumerated() {
             // Moving something where it already is changes nothing.
@@ -105,8 +133,20 @@ public struct FileOperationExecutor: Sendable {
                 isDirectory: Self.isDirectory(source)
             )
             do {
-                try files.moveItem(at: source, to: destination)
+                if monitor.isCancelled { throw ItemCopier.Cancelled() }
+                if let size = sizes[index] {
+                    // The original goes only once the whole copy is there.
+                    try copier.copy(source, to: destination, base: transferred, size: size)
+                    transferred += size
+                    try files.removeItem(at: source)
+                } else {
+                    monitor.report(doneBytes: transferred, currentName: source.lastPathComponent)
+                    try files.moveItem(at: source, to: destination)
+                }
                 done.append(FileMove(from: source, to: destination))
+            } catch is ItemCopier.Cancelled {
+                cancelled = true
+                break
             } catch {
                 failure = Self.failure(error, url: source, remaining: remaining)
                 break
@@ -115,7 +155,8 @@ public struct FileOperationExecutor: Sendable {
         return FileOperationOutcome(
             affected: done.map(\.to),
             undo: done.isEmpty ? nil : .moveExact(done.reversed().map(\.reversed)),
-            failure: failure
+            failure: failure,
+            isCancelled: cancelled
         )
     }
 

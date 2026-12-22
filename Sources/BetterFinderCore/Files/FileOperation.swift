@@ -78,8 +78,16 @@ public struct FileOperationOutcome: Equatable, Sendable {
     public var undo: FileOperation?
     /// Set when the operation stopped before the end.
     public var failure: FileOperationFailure?
+    /// Set when the user stopped a copy or a move before the end.
+    public var isCancelled = false
 
-    public init(affected: [URL] = [], undo: FileOperation? = nil, failure: FileOperationFailure? = nil) {
+    public init(
+        affected: [URL] = [],
+        undo: FileOperation? = nil,
+        failure: FileOperationFailure? = nil,
+        isCancelled: Bool = false
+    ) {
+        self.isCancelled = isCancelled
         self.affected = affected
         self.undo = undo
         self.failure = failure
