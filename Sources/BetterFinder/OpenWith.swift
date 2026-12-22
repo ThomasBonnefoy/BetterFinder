@@ -67,7 +67,11 @@ struct OpenWith {
         applications: { file in
             let workspace = NSWorkspace.shared
             let defaultApp = workspace.urlForApplication(toOpen: file)
-            var apps = workspace.urlsForApplications(toOpen: file).map { url in
+            // BetterFinder opens folders too: offering it here would only
+            // show the folder again.
+            let others = workspace.urlsForApplications(toOpen: file)
+                .filter { $0.standardizedFileURL != Bundle.main.bundleURL.standardizedFileURL }
+            var apps = others.map { url in
                 OpenWithApp(
                     url: url,
                     name: name(of: url),

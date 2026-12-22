@@ -57,6 +57,11 @@ final class FileCollectionView: NSCollectionView, NSUserInterfaceValidations, @p
         super.keyDown(with: event)
     }
 
+    override func otherMouseUp(with event: NSEvent) {
+        guard event.isMiddleButton else { return super.otherMouseUp(with: event) }
+        coordinator?.openInNewTab(at: indexPathForItem(at: convert(event.locationInWindow, from: nil)))
+    }
+
     /// A click on the empty space selects nothing.
     override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
@@ -470,6 +475,12 @@ final class FileIconsCoordinator: NSObject, NSCollectionViewDataSource, NSCollec
 
     func toggleQuickLook() {
         collection?.toggleQuickLook()
+    }
+
+    /// A click of the wheel on a folder.
+    func openInNewTab(at indexPath: IndexPath?) {
+        guard let index = indexPath?.item, items.indices.contains(index), items[index].isBrowsable else { return }
+        model.openInNewTab(items[index].url)
     }
 
     // MARK: Drag and drop

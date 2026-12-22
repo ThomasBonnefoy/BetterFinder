@@ -26,7 +26,7 @@ struct ComputerView: View {
             VStack(alignment: .leading, spacing: 22) {
                 section("Favoris") {
                     ForEach(favorites) { favorite in
-                        tile(.place(favorite.url), open: { model.navigate(to: favorite.url) }) {
+                        tile(.place(favorite.url), folder: favorite.url, open: { model.navigate(to: favorite.url) }) {
                             PlaceIcon(url: favorite.url)
                         } text: {
                             Text(favorite.name)
@@ -46,7 +46,7 @@ struct ComputerView: View {
                 section("Appareils et lecteurs") {
                     ForEach(volumeStore.volumes(besides: driveMonitor)) { volume in
                         let url = BrowserModel.normalized(volume.url)
-                        tile(.place(url), open: { model.navigate(to: url) }) {
+                        tile(.place(url), folder: url, open: { model.navigate(to: url) }) {
                             if volume.isLocal {
                                 PlaceIcon(url: url)
                             } else {
@@ -61,7 +61,7 @@ struct ComputerView: View {
                             placeMenu(for: url)
                         }
                     }
-                    tile(.place(model.trashURL), open: { model.showTrash() }) {
+                    tile(.place(model.trashURL), folder: model.trashURL, open: { model.showTrash() }) {
                         symbolIcon("trash")
                     } text: {
                         Text(DisplayName.trash)
@@ -75,7 +75,7 @@ struct ComputerView: View {
                 section("Lecteurs réseau") {
                     ForEach(driveMonitor.drives) { drive in
                         let status = driveMonitor.status(of: drive.id)
-                        tile(.drive(drive.id), open: { model.openDrive(drive.id) }) {
+                        tile(.drive(drive.id), folder: Self.mountedFolder(status), open: { model.openDrive(drive.id) }) {
                             driveIcon(status)
                         } text: {
                             Text(drive.name)
@@ -141,6 +141,7 @@ struct ComputerView: View {
 
     private func tile(
         _ id: Tile,
+        folder: URL? = nil,
         open: @escaping () -> Void,
         @ViewBuilder icon: () -> some View,
         @ViewBuilder text: () -> some View,
@@ -166,6 +167,13 @@ struct ComputerView: View {
             Button("Ouvrir", action: open)
             menu()
         }
+        .folderDrop(on: folder, model: model)
+        .opensInNewTabOnMiddleClick(folder, model: model)
+    }
+
+    private static func mountedFolder(_ status: DriveStatus) -> URL? {
+        guard case .mounted(let folder) = status else { return nil }
+        return BrowserModel.normalized(folder)
     }
 
     private func symbolIcon(_ name: String) -> some View {

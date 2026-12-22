@@ -98,6 +98,7 @@ struct SidebarView: View {
                             .tag(SidebarItem.place(url))
                             .contextMenu { placeMenu(for: url) }
                             .folderDrop(on: url, model: model)
+                            .opensInNewTabOnMiddleClick(url, model: model)
                     }
                 }
                 // Files dropped on the Trash are put in it.
@@ -106,6 +107,7 @@ struct SidebarView: View {
                     .tag(SidebarItem.place(model.trashURL))
                     .contextMenu { trashMenu }
                     .folderDrop(on: model.trashURL, model: model)
+                    .opensInNewTabOnMiddleClick(model.trashURL, model: model)
             }
         }
         .listStyle(.sidebar)
@@ -145,6 +147,7 @@ struct SidebarView: View {
             .tag(SidebarItem.drive(drive.id))
             .contextMenu { driveMenu(for: drive) }
             .folderDrop(on: mountedRoot(of: drive), model: model)
+            .opensInNewTabOnMiddleClick(mountedRoot(of: drive), model: model)
     }
 
     /// Root folder of a drive whose content can be read right now.
@@ -351,6 +354,7 @@ private struct FavoriteRow: View {
                 return true
             }
             .folderDrop(on: favorite.url, model: model)
+            .opensInNewTabOnMiddleClick(favorite.url, model: model)
     }
 
     private static let prefix = "betterfinder-favorite:"

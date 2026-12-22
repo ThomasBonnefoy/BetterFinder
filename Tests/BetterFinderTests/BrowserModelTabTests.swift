@@ -112,3 +112,21 @@ import BetterFinderCore
         #expect(WindowTabs.takeLocation() == nil)
     }
 }
+
+@MainActor
+@Suite struct TabShortcutTests {
+    @Test func aNumberShowsThatTabAndNineTheLast() {
+        #expect(WindowTabs.tabIndex(forShortcut: 1, count: 3) == 0)
+        #expect(WindowTabs.tabIndex(forShortcut: 3, count: 3) == 2)
+        #expect(WindowTabs.tabIndex(forShortcut: 4, count: 3) == nil)
+        #expect(WindowTabs.tabIndex(forShortcut: 9, count: 3) == 2)
+        #expect(WindowTabs.tabIndex(forShortcut: 9, count: 12) == 11)
+        #expect(WindowTabs.tabIndex(forShortcut: 1, count: 0) == nil)
+    }
+
+    @Test func theTabsOnEachSideGoRound() {
+        #expect(WindowTabs.tabIndex(from: 0, step: 1, count: 3) == 1)
+        #expect(WindowTabs.tabIndex(from: 2, step: 1, count: 3) == 0)
+        #expect(WindowTabs.tabIndex(from: 0, step: -1, count: 3) == 2)
+    }
+}

@@ -54,6 +54,37 @@ enum WindowTabs {
         host.addTabbedWindow(window, ordered: .above)
     }
 
+    // MARK: - Going to a tab
+
+    /// The position of the tab that the shortcut numbered `number` (from 1)
+    /// shows among `count` tabs, or `nil` when there is none. Like in a web
+    /// browser, 9 is the last one, however many there are.
+    static func tabIndex(forShortcut number: Int, count: Int) -> Int? {
+        guard count > 0, number >= 1 else { return nil }
+        if number == 9 { return count - 1 }
+        return number <= count ? number - 1 : nil
+    }
+
+    static func selectTab(_ number: Int, in window: NSWindow? = NSApp.keyWindow) {
+        guard let tabs = window?.tabbedWindows,
+              let index = tabIndex(forShortcut: number, count: tabs.count)
+        else { return }
+        tabs[index].makeKeyAndOrderFront(nil)
+    }
+
+    /// The position of the tab `step` places to the right of `index` (to the
+    /// left when negative), going round at both ends.
+    static func tabIndex(from index: Int, step: Int, count: Int) -> Int {
+        ((index + step) % count + count) % count
+    }
+
+    static func selectNeighbourTab(_ step: Int, of window: NSWindow? = NSApp.keyWindow) {
+        guard let window, let tabs = window.tabbedWindows,
+              let index = tabs.firstIndex(of: window)
+        else { return }
+        tabs[tabIndex(from: index, step: step, count: tabs.count)].makeKeyAndOrderFront(nil)
+    }
+
     // MARK: - The tab bar's "+" button
 
     private static let newWindowForTab = #selector(NSResponder.newWindowForTab(_:))

@@ -83,6 +83,26 @@ struct BrowserCommands: Commands {
             Divider()
         }
 
+        // "Onglet suivant" and "précédent" (Ctrl+Tab, Ctrl+Maj+Tab) are
+        // already in this menu: macOS puts them there.
+        CommandGroup(before: .windowArrangement) {
+            Button("Onglet à gauche") { WindowTabs.selectNeighbourTab(-1) }
+                .keyboardShortcut(.leftArrow, modifiers: [.command, .option])
+                .disabled(model == nil)
+            Button("Onglet à droite") { WindowTabs.selectNeighbourTab(1) }
+                .keyboardShortcut(.rightArrow, modifiers: [.command, .option])
+                .disabled(model == nil)
+            Menu("Aller à l'onglet") {
+                ForEach(1...9, id: \.self) { number in
+                    Button(number == 9 ? "Dernier onglet" : "Onglet \(number)") {
+                        WindowTabs.selectTab(number)
+                    }
+                    .keyboardShortcut(KeyEquivalent(Character("\(number)")), modifiers: .control)
+                }
+            }
+            .disabled(model == nil)
+        }
+
         CommandMenu("Aller") {
             Button("Précédent") { model?.goBack() }
                 .keyboardShortcut("[")

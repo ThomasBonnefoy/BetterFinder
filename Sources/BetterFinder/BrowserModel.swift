@@ -491,17 +491,20 @@ final class BrowserModel {
     /// can replace it.
     @ObservationIgnored var openWith = OpenWith.live
 
-    /// The files "Ouvrir avec…" acts on: the selection, when it holds only
-    /// files (a folder is browsed, not opened with an application).
-    var filesToOpenWith: [URL] {
+    /// What "Ouvrir avec…" acts on: the selection, when it holds only files
+    /// or only folders. The applications able to open one kind have nothing
+    /// to do with the other.
+    var itemsToOpenWith: [URL] {
         let selected = selectedItems
-        guard !selected.isEmpty, selected.allSatisfy({ !$0.isBrowsable }) else { return [] }
+        guard let first = selected.first,
+              selected.allSatisfy({ $0.isBrowsable == first.isBrowsable })
+        else { return [] }
         return selected.map(\.url)
     }
 
     /// Applications that can open the selection: those of the first file.
     func applicationsForSelection() -> [OpenWithApp] {
-        guard let first = filesToOpenWith.first else { return [] }
+        guard let first = itemsToOpenWith.first else { return [] }
         return openWith.applications(first)
     }
 
@@ -512,15 +515,34 @@ final class BrowserModel {
     }
 
     func openSelection(with app: URL) {
-        let files = filesToOpenWith
-        guard !files.isEmpty else { return }
-        openWith.open(files, app)
+        let items = itemsToOpenWith
+        guard !items.isEmpty else { return }
+        openWith.open(items, app)
+    }
+
+    /// Applications that can open the folder shown.
+    func applicationsForCurrentFolder() -> [OpenWithApp] {
+        currentURL.map(openWith.applications) ?? []
+    }
+
+    func openCurrentFolder(with app: URL) {
+        guard let folder = currentURL else { return }
+        openWith.open([folder], app)
     }
 
     /// Lets the user pick any application in /Applications, then opens the
     /// selection with it.
     func chooseApplicationToOpenSelection() {
-        guard !filesToOpenWith.isEmpty else { return }
+        guard !itemsToOpenWith.isEmpty, let app = chooseApplication() else { return }
+        openSelection(with: app)
+    }
+
+    func chooseApplicationToOpenCurrentFolder() {
+        guard let app = chooseApplication() else { return }
+        openCurrentFolder(with: app)
+    }
+
+    private func chooseApplication() -> URL? {
         let panel = NSOpenPanel()
         panel.title = "Ouvrir avec"
         panel.prompt = "Ouvrir"
@@ -528,8 +550,8 @@ final class BrowserModel {
         panel.directoryURL = URL(filePath: "/Applications", directoryHint: .isDirectory)
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
-        guard panel.runModal() == .OK, let app = panel.url else { return }
-        openSelection(with: app)
+        guard panel.runModal() == .OK else { return nil }
+        return panel.url
     }
 
     func setSort(_ newSort: FileSort) {

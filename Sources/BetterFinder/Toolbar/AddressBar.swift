@@ -74,7 +74,7 @@ struct AddressBar: View {
         case .folder(let url):
             return Breadcrumbs.make(for: url).map { crumb in
                 let name = model.driveMonitor?.driveMounted(at: crumb.url)?.name ?? DisplayName.of(crumb.url)
-                return Crumb(name: name, action: { model.navigate(to: crumb.url) })
+                return Crumb(name: name, folder: crumb.url, action: { model.navigate(to: crumb.url) })
             }
         }
     }
@@ -82,6 +82,8 @@ struct AddressBar: View {
     private struct Crumb: Identifiable {
         let id = UUID()
         let name: String
+        /// The folder the step stands for, when it is one.
+        var folder: URL?
         let action: () -> Void
     }
 
@@ -98,6 +100,8 @@ struct AddressBar: View {
                     .fontWeight(isLast ? .medium : .regular)
                     .lineLimit(1)
                     .fixedSize()
+                    .folderDrop(on: crumb.folder, model: model)
+                    .opensInNewTabOnMiddleClick(crumb.folder, model: model)
 
                 if !isLast {
                     separator
