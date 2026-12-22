@@ -54,20 +54,32 @@ struct BrowserWindow: View {
             TabSpringLoading.start()
             driveMonitor.start()
             model.attach(driveMonitor)
-            model.tabOpener = { location in
-                WindowTabs.request(location, in: window)
+            model.tabOpener = { location, item in
+                WindowTabs.request(location, selecting: item, in: window)
                 openWindow(id: WindowTabs.sceneID)
             }
-            switch WindowTabs.takeLocation() {
+            let tabLocation = WindowTabs.takeLocation()
+            let tabItem = WindowTabs.takeItem()
+            switch tabLocation {
             case .folder(let folder):
-                model.start(at: folder)
+                model.start(at: folder, selecting: tabItem)
             case .computer:
                 model.start(onComputer: true)
             case .drive, nil:
-                // Not a tab: a window, which starts where the app was asked
-                // to, and on the computer's overview otherwise.
-                model.start(onComputer: LaunchOptions.startsOnComputer)
+                // Not a tab: a window. It shows the first place another app
+                // asked for while it was opening, and otherwise starts where
+                // the app was asked to, or on the computer's overview.
+                var asked = ExternalOpen.takePending()[...]
+                if let first = asked.popFirst() {
+                    model.start(at: first.folder, selecting: first.item)
+                } else {
+                    model.start(onComputer: LaunchOptions.startsOnComputer)
+                }
+                for request in asked {
+                    model.openInNewTab(request.folder, selecting: request.item)
+                }
             }
+            registerExternalOpen()
             if let address = LaunchOptions.takeShareAddress() {
                 _ = model.submitAddress(address)
             }
@@ -83,6 +95,10 @@ struct BrowserWindow: View {
             model.refreshGit()
         }
         .onChange(of: showsGitInfo) { model.refreshGit() }
+        // The window in front is the one that takes the places other apps ask for.
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { note in
+            if let window, note.object as? NSWindow === window { registerExternalOpen() }
+        }
         // File operations are undone from the Edit menu of this window.
         .onChange(of: undoManager, initial: true) { model.undoManager = undoManager }
         .alert(
@@ -138,6 +154,23 @@ struct BrowserWindow: View {
 }
 
 extension BrowserWindow {
+    /// Makes this window the one that shows what other apps ask for: it
+    /// navigates when it is still on its first page, and opens tabs otherwise.
+    fileprivate func registerExternalOpen() {
+        ExternalOpen.register { [weak model, weak window] requests in
+            guard let model else { return false }
+            var rest = requests[...]
+            if model.isUntouched, let first = rest.popFirst() {
+                model.show(first)
+            }
+            for request in rest {
+                model.openInNewTab(request.folder, selecting: request.item)
+            }
+            window?.makeKeyAndOrderFront(nil)
+            return true
+        }
+    }
+
     /// "Supprimer définitivement « a.txt » ?" or "… ces 3 éléments ?"
     fileprivate var deleteTitle: String {
         guard let urls = model.deleteConfirmation?.urls else { return "" }

@@ -1,3 +1,4 @@
+import BetterFinderCore
 import SwiftUI
 
 /// Keys of the preferences stored in the user defaults.
@@ -48,6 +49,8 @@ struct SettingsView: View {
     @AppStorage(SidebarSettings.followsLocationKey) private var sidebarFollowsLocation = false
     @AppStorage(AppSettings.showsGitInfoKey) private var showsGitInfo = true
     @AppStorage(TerminalLauncher.preferenceKey) private var terminal = ""
+    @State private var finderState = DefaultFileViewer.state
+    @State private var finderError: String?
 
     var body: some View {
         Form {
@@ -73,6 +76,17 @@ struct SettingsView: View {
             Section("Git") {
                 Toggle("Afficher la branche et l'état des fichiers dans les dépôts Git", isOn: $showsGitInfo)
             }
+            Section("Finder") {
+                Toggle("Ouvrir les dossiers avec BetterFinder à la place du Finder", isOn: finderToggle)
+                Text(finderCaption)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                if let finderError {
+                    Text(finderError)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
+            }
             Section("Terminal") {
                 Picker("Ouvrir les dossiers dans", selection: $terminal) {
                     Text(automaticTerminalTitle).tag("")
@@ -83,12 +97,47 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            finderState = DefaultFileViewer.state
+        }
         .frame(width: 460)
         .fixedSize(horizontal: false, vertical: true)
     }
 }
 
 extension SettingsView {
+    /// On as soon as one of the two system settings names BetterFinder, so
+    /// that a half-done change can be completed or undone.
+    private var finderToggle: Binding<Bool> {
+        Binding(
+            get: { finderState != .off },
+            set: { wanted in
+                finderError = nil
+                Task {
+                    do {
+                        if wanted {
+                            try await DefaultFileViewer.enable()
+                        } else {
+                            try await DefaultFileViewer.disable()
+                        }
+                    } catch {
+                        finderError = error.localizedDescription
+                    }
+                    finderState = DefaultFileViewer.state
+                }
+            }
+        )
+    }
+
+    private var finderCaption: String {
+        switch finderState {
+        case .on, .off:
+            return "Double-clic sur un dossier dans une autre app, « open dossier » et « Afficher dans le Finder » ouvrent BetterFinder. Le Finder reste lancé pour le Bureau, le Dock, la corbeille et les boîtes Ouvrir et Enregistrer : macOS ne permet pas de le remplacer. Décocher rend la main au Finder."
+        case .partial:
+            return "Réglage incomplet : seul l'un des deux réglages du système désigne BetterFinder. Cochez pour finir, décochez pour tout rendre au Finder."
+        }
+    }
+
     private var installedTerminals: [TerminalApp] {
         TerminalLauncher.live.installed
     }

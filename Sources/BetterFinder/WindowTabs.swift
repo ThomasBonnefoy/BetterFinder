@@ -13,18 +13,35 @@ enum WindowTabs {
     static let sceneID = "browser"
 
     private static var pendingLocations: [BrowserLocation] = []
+    private static var pendingItems: [URL?] = []
+    private static var takenItem: URL?
     private static var pendingHosts: [WeakWindow] = []
 
     /// Announces a window about to be opened: it will show `location`, as a
     /// tab of `host`.
-    static func request(_ location: BrowserLocation, in host: NSWindow?) {
+    /// `item` is the item to select once the folder is shown.
+    static func request(_ location: BrowserLocation, selecting item: URL? = nil, in host: NSWindow?) {
         pendingLocations.append(location)
+        pendingItems.append(item)
         pendingHosts.append(WeakWindow(window: host))
     }
 
     /// What a window that just opened was asked to show, if anything.
+    /// Ask for the item to select (`takeItem`) right after.
     static func takeLocation() -> BrowserLocation? {
-        pendingLocations.isEmpty ? nil : pendingLocations.removeFirst()
+        guard !pendingLocations.isEmpty else {
+            takenItem = nil
+            return nil
+        }
+        takenItem = pendingItems.isEmpty ? nil : pendingItems.removeFirst()
+        return pendingLocations.removeFirst()
+    }
+
+    /// The item to select in the location `takeLocation` just returned, if
+    /// the request named one.
+    static func takeItem() -> URL? {
+        defer { takenItem = nil }
+        return takenItem
     }
 
     /// Puts a window that just opened in the tab bar of the window that

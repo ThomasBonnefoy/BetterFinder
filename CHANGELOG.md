@@ -4,6 +4,15 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 
 ## [Non publié]
 
+### Modifié
+- BetterFinder utilise la même icône que le Finder, et elle suit les réglages d'apparence du système (clair, sombre, teinté).
+
+## [0.32.0] - 2026-11-28
+
+### Ajouté
+- BetterFinder peut remplacer le Finder pour afficher les dossiers. Il se déclare comme visionneuse de dossiers (`public.folder`) : « Ouvrir avec » le propose pour un dossier, `open -a BetterFinder <dossier>` et un dossier glissé sur son icône du Dock l'ouvrent. Un dossier arrive dans la fenêtre restée sur « Ce Mac », sinon dans un nouvel onglet ; un fichier ou une app s'ouvre dans son dossier, sélectionné, comme « Afficher dans le Finder ».
+- Réglage « Ouvrir les dossiers avec BetterFinder à la place du Finder » (Réglages, section « Finder »), décoché par défaut : il fait de BetterFinder l'app par défaut des dossiers et de « Afficher dans le Finder » (préférence `NSFileViewer`). Décoché, il rend la main au Finder. Le Finder reste lancé pour le Bureau, le Dock, la corbeille, le montage des disques et les boîtes Ouvrir et Enregistrer : macOS ne permet pas de le remplacer.
+
 ## [0.31.6] - 2026-11-24
 
 ### Modifié

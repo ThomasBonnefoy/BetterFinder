@@ -28,7 +28,7 @@ import BetterFinderCore
     private func startedModel(at url: URL) async throws -> (BrowserModel, () -> [BrowserLocation]) {
         let model = BrowserModel(start: url)
         var opened: [BrowserLocation] = []
-        model.tabOpener = { opened.append($0) }
+        model.tabOpener = { location, _ in opened.append(location) }
         model.start()
         try await loaded(model)
         return (model, { opened })

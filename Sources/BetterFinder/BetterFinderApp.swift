@@ -3,6 +3,7 @@ import SwiftUI
 
 @main
 struct BetterFinderApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var volumeStore = VolumeStore()
     @State private var driveMonitor = DriveMonitor(store: LaunchOptions.driveStore)
 
