@@ -161,7 +161,8 @@ public enum GitReader {
                     continuation.resume(returning: "La commande git est introuvable.")
                     return
                 }
-                let arguments = remoteBranch ? ["switch", "--track", branch] : ["switch", branch]
+                // "--": a branch name is never taken for an option.
+                let arguments = remoteBranch ? ["switch", "--track", "--", branch] : ["switch", "--", branch]
                 let result = launch(executable, in: root, arguments: arguments, capturingErrors: true, timeout: 120)
                 if result.succeeded {
                     continuation.resume(returning: nil)
@@ -181,6 +182,15 @@ public enum GitReader {
         return result.succeeded ? result.output : nil
     }
 
+    /// Options that keep a folder from running code just by being looked at.
+    /// A repository can name a command in its own configuration (`core.fsmonitor`
+    /// is run by `git status`), so opening a downloaded folder would run it.
+    /// Given on the command line, these win over the repository's file.
+    static let hardening = [
+        "-c", "core.fsmonitor=false",
+        "-c", "core.untrackedCache=false",
+    ]
+
     /// Runs Git. `output` is what it printed, or its error messages when
     /// `capturingErrors` is set. A read never takes the lock of the index.
     private static func launch(
@@ -192,7 +202,7 @@ public enum GitReader {
     ) -> (succeeded: Bool, output: Data) {
         let process = Process()
         process.executableURL = executable
-        process.arguments = ["-C", folder.path] + arguments
+        process.arguments = hardening + ["-C", folder.path] + arguments
         var environment = ProcessInfo.processInfo.environment
         // Only read: never take the lock of the index to refresh it, which
         // would get in the way of a Git command the user is running.

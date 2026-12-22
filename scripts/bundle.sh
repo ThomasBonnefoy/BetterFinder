@@ -32,9 +32,12 @@ printf '/* French is the only localization. */\n' \
 # from one build to the next: macOS ties them to the signature, which changes
 # every time with an ad hoc one. "BetterFinder Local" is a self-signed code
 # signing certificate in the login keychain; without it, sign ad hoc.
+# Hardened Runtime (--options runtime) is on: code cannot be injected into the
+# app, and the only exception asked for is in Resources/BetterFinder.entitlements.
+SIGN=(--force --options runtime --entitlements Resources/BetterFinder.entitlements)
 if security find-certificate -c "BetterFinder Local" >/dev/null 2>&1; then
-    codesign --force --sign "BetterFinder Local" "$APP"
+    codesign "${SIGN[@]}" --sign "BetterFinder Local" "$APP"
 else
-    codesign --force --sign - "$APP"
+    codesign "${SIGN[@]}" --sign - "$APP"
 fi
 echo "Built $APP (version $VERSION, build $BUILD, $CONFIG)"

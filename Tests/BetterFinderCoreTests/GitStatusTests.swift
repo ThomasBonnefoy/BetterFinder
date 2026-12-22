@@ -191,6 +191,19 @@ import Testing
         #expect(await GitReader.read(root)?.status.branch == "other")
     }
 
+    @Test func aRepositoryCannotRunACommandJustByBeingRead() async throws {
+        let root = try makeRepository()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let marker = root.deletingLastPathComponent()
+            .appending(path: "BetterFinderGitMarker-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: marker) }
+        // A downloaded repository can carry this in its own configuration.
+        try git(["config", "core.fsmonitor", "touch \(marker.path); echo"], in: root)
+
+        #expect(await GitReader.read(root) != nil)
+        #expect(!FileManager.default.fileExists(atPath: marker.path))
+    }
+
     @Test func readsARealRepository() async throws {
         let root = try makeRepository()
         defer { try? FileManager.default.removeItem(at: root) }
