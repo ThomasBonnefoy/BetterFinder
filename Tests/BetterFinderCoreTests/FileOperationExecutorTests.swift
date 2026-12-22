@@ -29,6 +29,76 @@ import Testing
         try? String(contentsOf: root.appending(path: path), encoding: .utf8)
     }
 
+    // MARK: - Progress
+
+    /// Acts as if the two folders were on different volumes.
+    private var acrossVolumes: FileOperationExecutor {
+        var executor = FileOperationExecutor()
+        executor.isSameVolume = { _, _ in false }
+        return executor
+    }
+
+    @Test func aCopyCountsTheBytesOfFilesAndFolders() {
+        defer { cleanUp() }
+        let monitor = TransferMonitor()
+        let outcome = executor.execute(
+            .copy(sources: [source.appending(path: "a.txt"), source.appending(path: "Dir")], to: target),
+            monitor: monitor)
+
+        #expect(outcome.failure == nil)
+        #expect(monitor.snapshot.totalBytes == 8)
+        #expect(monitor.snapshot.doneBytes == 8)
+        #expect(monitor.snapshot.fraction == 1)
+    }
+
+    @Test func aCancelledCopyLeavesNothingBehind() {
+        defer { cleanUp() }
+        let monitor = TransferMonitor()
+        monitor.cancel()
+        let outcome = executor.execute(.copy(sources: [source.appending(path: "Dir")], to: target), monitor: monitor)
+
+        #expect(outcome.isCancelled)
+        #expect(outcome.failure == nil)
+        #expect(outcome.undo == nil)
+        #expect(names(in: target).isEmpty)
+    }
+
+    @Test func aMoveToAnotherVolumeCopiesThenRemovesTheOriginal() {
+        defer { cleanUp() }
+        let monitor = TransferMonitor()
+        let outcome = acrossVolumes.execute(.move(sources: [source.appending(path: "Dir")], to: target), monitor: monitor)
+
+        #expect(outcome.failure == nil)
+        #expect(text("Target/Dir/inner.txt") == "inner")
+        #expect(!exists("Source/Dir"))
+        #expect(monitor.snapshot.doneBytes == 5)
+    }
+
+    @Test func aCancelledMoveToAnotherVolumeKeepsTheOriginal() {
+        defer { cleanUp() }
+        let monitor = TransferMonitor()
+        monitor.cancel()
+        let outcome = acrossVolumes.execute(.move(sources: [source.appending(path: "Dir")], to: target), monitor: monitor)
+
+        #expect(outcome.isCancelled)
+        #expect(text("Source/Dir/inner.txt") == "inner")
+        #expect(names(in: target).isEmpty)
+    }
+
+    @Test func aCopyThatFailsInsideAFolderLeavesNothingBehind() throws {
+        defer {
+            try? files.setAttributes([.posixPermissions: 0o644], ofItemAtPath: source.appending(path: "Dir/inner.txt").path)
+            cleanUp()
+        }
+        // An unreadable file, on a volume where cloning cannot go round it.
+        try files.setAttributes([.posixPermissions: 0], ofItemAtPath: source.appending(path: "Dir/inner.txt").path)
+
+        let outcome = executor.execute(.copy(sources: [source.appending(path: "Dir")], to: target))
+
+        #expect(outcome.failure != nil)
+        #expect(names(in: target).isEmpty)
+    }
+
     // MARK: - Copy
 
     @Test func copiesFilesAndFoldersIntoAnotherFolder() {

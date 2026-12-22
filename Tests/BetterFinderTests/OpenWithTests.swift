@@ -82,17 +82,31 @@ import BetterFinderCore
         #expect(names.count > 30)
     }
 
-    @Test func aFolderCannotBeOpenedWithAnApplication() async throws {
+    @Test func filesAndFoldersTogetherCannotBeOpenedWithAnApplication() async throws {
         defer { try? files.removeItem(at: root) }
         let model = try await loadedModel()
         var calls = 0
         model.openWith = OpenWith(applications: { _ in calls += 1; return [] }, open: { _, _ in calls += 1 })
 
         model.selection = Set(model.items.map(\.url))  // files and a folder together
-        #expect(model.filesToOpenWith.isEmpty)
+        #expect(model.itemsToOpenWith.isEmpty)
         model.openSelection(with: URL(filePath: "/Applications/Edit.app"))
 
         #expect(calls == 0)
+    }
+
+    @Test func aFolderCanBeOpenedWithAnApplication() async throws {
+        defer { try? files.removeItem(at: root) }
+        let model = try await loadedModel()
+        var opened: [URL] = []
+        model.openWith = OpenWith(applications: { _ in [] }, open: { urls, _ in opened += urls })
+        let app = URL(filePath: "/Applications/Edit.app")
+
+        model.selection = Set(model.items.filter { $0.name == "Folder" }.map(\.url))
+        model.openSelection(with: app)
+        model.openCurrentFolder(with: app)
+
+        #expect(opened.map(\.lastPathComponent) == ["Folder", root.lastPathComponent])
     }
 }
 

@@ -14,11 +14,12 @@ L'idée de départ : garder les **lecteurs réseau toujours visibles dans la bar
 - Liste détaillée triable (nom, date de modification, type, taille), dossiers en premier, ou grille d'icônes (`Cmd+1`, `Cmd+2`)
 - Couper, copier, coller, renommer, corbeille, nouveau dossier et nouveau document, avec annulation ; rien n'est jamais écrasé
 - Glisser-déposer entre dossiers, fenêtres, onglets, barre latérale et Finder : déplacement dans le même disque, copie vers un autre (`Option` force la copie, `Cmd` le déplacement)
+- Copies et déplacements avec leur progression dans une fenêtre et dans la barre d'état, et un bouton pour les arrêter
 - Recherche par nom dans le dossier et ses sous-dossiers (`Cmd+F`), sans tenir compte des accents ni des majuscules
 - Coup d'œil : `Espace` affiche un aperçu du fichier sélectionné
 - **Infos Git** : dans un dépôt, la barre d'état montre la branche, les commits à envoyer ou à recevoir, le nombre de fichiers changés et le dernier commit ; un clic sur la branche permet d'en changer ; une lettre de couleur marque les fichiers modifiés, ajoutés ou non suivis
 - **Corbeille** dans la barre latérale et dans « Ce Mac » : on y glisse des fichiers, on la vide avec confirmation. Pour en voir le contenu, macOS demande d'ajouter BetterFinder dans Réglages Système > Confidentialité et sécurité > Accès complet au disque
-- Menu contextuel au clic droit, avec « Ouvrir avec » (les applications compatibles, « Toutes les applications » installées, ou « Autre… ») et « Ouvrir dans le terminal » sur tout dossier (Ghostty, iTerm, Warp ou Terminal, au choix dans les réglages)
+- Menu contextuel au clic droit, avec « Ouvrir avec » pour les fichiers comme pour les dossiers (les applications compatibles, « Toutes les applications » installées, ou « Autre… ») et « Ouvrir dans le terminal » sur tout dossier (Ghostty, iTerm, Warp ou Terminal, au choix dans les réglages)
 - Barre d'adresse : fil d'Ariane cliquable, ou chemin à saisir (`Cmd+L`)
 - Précédent, suivant, dossier parent, et balayage à deux doigts vers la droite ou la gauche sur le pavé tactile, n'importe où dans la fenêtre : les fichiers suivent les doigts, comme dans Safari et Chrome
 - Raccourcis de l'Explorateur Windows adaptés au Mac
@@ -55,6 +56,9 @@ Le mot de passe est demandé par macOS à la première connexion et rangé dans 
 | Ouvrir dans un nouvel onglet | `Cmd+Entrée` ou `Cmd+double-clic` |
 | Fermer l'onglet | `Cmd+W` |
 | Onglet suivant, précédent | `Ctrl+Tab`, `Ctrl+Maj+Tab` |
+| Onglet 1 à 8, dernier onglet | `Ctrl+1` à `Ctrl+8`, `Ctrl+9` |
+| Onglet à gauche, à droite | `Cmd+Option+←`, `Cmd+Option+→` |
+| Ouvrir un dossier dans un nouvel onglet à la souris | clic molette |
 | Ce Mac | `Cmd+Maj+M` |
 | Dossier précédent | `Retour arrière`, `Option+←` ou `Cmd+[` |
 | Dossier suivant | `Option+→` ou `Cmd+]` |

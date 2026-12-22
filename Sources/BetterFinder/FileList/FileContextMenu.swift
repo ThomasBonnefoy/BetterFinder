@@ -48,8 +48,8 @@ final class FileContextMenu: NSObject, NSMenuDelegate {
 
     private func buildItemMenu(_ menu: NSMenu, selectionCount: Int) {
         menu.addItem(item("Ouvrir", #selector(menuOpen)))
-        if !model.filesToOpenWith.isEmpty {
-            menu.addItem(openWithItem())
+        if !model.itemsToOpenWith.isEmpty {
+            menu.addItem(openWithItem(forCurrentFolder: false))
         }
         menu.addItem(item("Coup d'œil", #selector(menuQuickLook)))
         if model.canOpenSelectionInNewTabs {
@@ -113,6 +113,9 @@ final class FileContextMenu: NSObject, NSMenuDelegate {
         menu.addItem(item("Coller", #selector(menuPaste), enabled: model.canPaste))
         menu.addItem(.separator())
         menu.addItem(item("Actualiser", #selector(menuReload)))
+        if model.currentURL != nil {
+            menu.addItem(openWithItem(forCurrentFolder: true))
+        }
         menu.addItem(item("Ouvrir dans le terminal", #selector(menuOpenFolderInTerminal), enabled: model.terminalFolderHere != nil))
         menu.addItem(item("Afficher dans le Finder", #selector(menuReveal)))
         menu.addItem(.separator())
@@ -120,13 +123,16 @@ final class FileContextMenu: NSObject, NSMenuDelegate {
     }
 
     /// "Ouvrir avec" and its submenu: the applications that can open the
-    /// selection, the default one first, then "Autre…".
-    private func openWithItem() -> NSMenuItem {
+    /// selection (or the folder shown), the default one first, then "Autre…".
+    private func openWithItem(forCurrentFolder: Bool) -> NSMenuItem {
+        let action = forCurrentFolder ? #selector(menuOpenFolderWith(_:)) : #selector(menuOpenWith(_:))
         let parent = NSMenuItem(title: "Ouvrir avec", action: nil, keyEquivalent: "")
         let submenu = NSMenu()
         submenu.autoenablesItems = false
-        for app in model.applicationsForSelection() {
-            submenu.addItem(applicationItem(app, title: app.isDefault ? "\(app.name) (par défaut)" : app.name))
+        let apps = forCurrentFolder ? model.applicationsForCurrentFolder() : model.applicationsForSelection()
+        for app in apps {
+            let title = app.isDefault ? "\(app.name) (par défaut)" : app.name
+            submenu.addItem(applicationItem(app, title: title, action: action))
         }
         if submenu.numberOfItems > 0 { submenu.addItem(.separator()) }
 
@@ -135,17 +141,18 @@ final class FileContextMenu: NSObject, NSMenuDelegate {
         let allMenu = NSMenu()
         allMenu.autoenablesItems = false
         for app in model.allApplications() {
-            allMenu.addItem(applicationItem(app, title: app.name))
+            allMenu.addItem(applicationItem(app, title: app.name, action: action))
         }
         all.submenu = allMenu
         submenu.addItem(all)
-        submenu.addItem(item("Autre…", #selector(menuOpenWithOther)))
+        let other = forCurrentFolder ? #selector(menuOpenFolderWithOther) : #selector(menuOpenWithOther)
+        submenu.addItem(item("Autre…", other))
         parent.submenu = submenu
         return parent
     }
 
-    private func applicationItem(_ app: OpenWithApp, title: String) -> NSMenuItem {
-        let entry = NSMenuItem(title: title, action: #selector(menuOpenWith(_:)), keyEquivalent: "")
+    private func applicationItem(_ app: OpenWithApp, title: String, action: Selector) -> NSMenuItem {
+        let entry = NSMenuItem(title: title, action: action, keyEquivalent: "")
         entry.target = self
         entry.representedObject = app.url
         let icon = NSWorkspace.shared.icon(forFile: app.url.path)
@@ -167,6 +174,11 @@ final class FileContextMenu: NSObject, NSMenuDelegate {
         model.openSelection(with: app)
     }
     @objc private func menuOpenWithOther() { model.chooseApplicationToOpenSelection() }
+    @objc private func menuOpenFolderWith(_ sender: NSMenuItem) {
+        guard let app = sender.representedObject as? URL else { return }
+        model.openCurrentFolder(with: app)
+    }
+    @objc private func menuOpenFolderWithOther() { model.chooseApplicationToOpenCurrentFolder() }
     @objc private func menuBatchRename() { model.beginBatchRename() }
     @objc private func menuRestore() { model.restoreSelection() }
     @objc private func menuCompress() { model.compressSelection() }

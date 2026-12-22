@@ -31,7 +31,9 @@ struct StatusBar: View {
                 ProgressView().controlSize(.mini)
                 Text("Recherche…")
             }
-            if let activity = model.activity {
+            if !TransferCenter.shared.transfers.isEmpty {
+                TransferStatusButton()
+            } else if let activity = model.activity {
                 ProgressView().controlSize(.mini)
                 Text(activity)
             }

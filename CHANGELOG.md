@@ -4,7 +4,15 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 
 ## [Non publié]
 
+### Ajouté
+- « Ouvrir avec » pour les dossiers : sur un ou plusieurs dossiers sélectionnés, et sur le dossier affiché (clic droit dans le vide).
+- Transferts en cours : une copie ou un déplacement qui dure ouvre une fenêtre « Transferts en cours », et la barre d'état de toutes les fenêtres montre la progression des copies et des déplacements. Un clic affiche le détail de chacun (taille faite sur taille totale) avec un bouton pour l'arrêter ; ce qui est déjà transféré reste, le fichier entamé est retiré, et un déplacement arrêté garde l'original.
+- Clic molette sur un dossier pour l'ouvrir dans un nouvel onglet : liste, icônes, barre latérale, « Ce Mac » et barre d'adresse.
+- Onglets au clavier : Ctrl+1 à Ctrl+8 vont à l'onglet de ce numéro, Ctrl+9 au dernier (menu Fenêtre, « Aller à l'onglet »). Ctrl+Tab et Ctrl+Maj+Tab passent au suivant et au précédent, comme Cmd+Option+→ et Cmd+Option+←.
+- Glisser-déposer des fichiers sur les dossiers de « Ce Mac » et sur les étapes de la barre d'adresse.
+
 ### Corrigé
+- Glisser-déposer : un fichier lâché sur l'icône d'un dossier (liste ou icônes) y va. L'image de l'icône prenait le dépôt pour elle et le refusait. En vue icônes, le dossier visé est maintenant surligné.
 - Lecteurs réseau : quand l'agent de connexion de macOS (`NetAuthSysAgent`) est bloqué et que la connexion reste sur « Connexion… », BetterFinder le relance au bout de 15 secondes et réessaie.
 - Sécurité : parcourir un dossier contenant un dépôt Git téléchargé ne peut plus lancer de commande. Git lisait la configuration du dépôt (`core.fsmonitor`), qui peut désigner un programme exécuté par `git status` ; cette option est maintenant désactivée à chaque appel.
 - Sécurité : un mot de passe écrit dans l'adresse d'un lecteur réseau (`smb://utilisateur:motdepasse@serveur/partage`) n'est plus enregistré en clair dans `drives.json` ni affiché dans la barre latérale. Il est retiré de l'adresse, l'utilisateur est gardé, et macOS demande le mot de passe pour le mettre dans le Trousseau. Un fichier écrit par une version précédente est nettoyé à l'ouverture. Le fichier n'est lisible que par son propriétaire.

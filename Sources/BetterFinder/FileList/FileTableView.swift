@@ -184,6 +184,11 @@ final class FileTable: NSTableView, @preconcurrency QLPreviewPanelDataSource, @p
         super.keyDown(with: event)
     }
 
+    override func otherMouseUp(with event: NSEvent) {
+        guard event.isMiddleButton else { return super.otherMouseUp(with: event) }
+        coordinator?.openInNewTab(row: row(at: convert(event.locationInWindow, from: nil)))
+    }
+
     @objc func copy(_ sender: Any?) {
         coordinator?.model.copySelection()
     }

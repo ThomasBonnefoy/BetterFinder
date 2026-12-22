@@ -267,6 +267,12 @@ final class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDe
         }
     }
 
+    /// A click of the wheel on a folder.
+    func openInNewTab(row: Int) {
+        guard items.indices.contains(row), items[row].isBrowsable else { return }
+        model.openInNewTab(items[row].url)
+    }
+
     // MARK: - Keyboard
 
     func handleKey(_ event: NSEvent) -> Bool {
