@@ -123,6 +123,11 @@ enum FileColumn: String, CaseIterable {
 final class FileTable: NSTableView, @preconcurrency QLPreviewPanelDataSource, @preconcurrency QLPreviewPanelDelegate {
     weak var coordinator: FileTableCoordinator?
 
+    /// AppKit's "responsive scrolling" handles a trackpad gesture on another
+    /// thread, and the window then never sees the rest of it: the two-finger
+    /// swipe to go back or forward would not work over the list.
+    override class var isCompatibleWithResponsiveScrolling: Bool { false }
+
     // MARK: Quick Look
 
     /// Shows or hides the Quick Look panel for the selected files.

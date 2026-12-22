@@ -4,6 +4,63 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 
 ## [Non publié]
 
+## [0.31.6] - 2026-11-24
+
+### Modifié
+- Pendant le balayage, la bande que les fichiers découvrent en se déplaçant prend la matière de la barre latérale au lieu d'apparaître en noir.
+- Le cercle de la flèche est coupé au bord de la zone des fichiers : on ne le voit plus en entier à travers la barre latérale transparente.
+
+## [0.31.5] - 2026-11-24
+
+### Corrigé
+- Le balayage à deux doigts ne marchait pas au-dessus des fichiers (liste ou icônes), seulement sur la barre latérale. La liste traitait le défilement sur un fil à part (« responsive scrolling » d'AppKit) et la fenêtre ne voyait plus la suite du geste. Ce mode est désactivé pour la liste et la grille d'icônes.
+- Les icônes de la barre latérale disparaissaient pendant le balayage : macOS ne dessine plus ses symboles « vibrants » quand on les déplace ainsi. Seule la zone des fichiers suit maintenant les doigts, la barre latérale reste en place, comme dans Safari. La flèche apparaît au bord de la zone des fichiers.
+
+## [0.31.4] - 2026-11-24
+
+### Modifié
+- Le balayage à deux doigts fait bouger toute la page avec les doigts, comme dans Safari : la barre latérale et la liste glissent sur le côté (la barre d'outils reste en place) et la flèche apparaît dans la place libérée, au bord gauche pour « précédent » ou droit pour « suivant ». La page résiste de plus en plus à mesure qu'on tire.
+- Quand on lève les doigts assez loin, la page part de ce côté et l'autre arrive du côté opposé. Sinon, elle revient en place, et revenir en arrière avant de lever les doigts annule le balayage.
+- Plus de photo de la page qui glisse : ce sont les vraies vues qui bougent, ce qui évitait une barre latérale blanche pendant l'animation.
+
+## [0.31.3] - 2026-11-24
+
+### Corrigé
+- Les flèches du balayage ne se voyaient pas : la page changeait dès que les doigts avaient parcouru assez de distance, soit au bout d'une fraction de seconde, avant que la flèche ait eu le temps d'apparaître. Comme dans Chrome, la flèche reste maintenant visible tant que les doigts sont posés, et la page ne change qu'au moment où ils se lèvent, si le balayage est allé assez loin. Revenir en arrière avant de lever les doigts n'annule pas un balayage déjà assez long, mais un balayage trop court ne fait rien.
+
+## [0.31.2] - 2026-11-24
+
+### Modifié
+- Le balayage à deux doigts montre ce qui se passe, comme dans Chrome : un demi-cercle sombre avec une flèche sort du bord gauche (« précédent ») ou droit (« suivant ») de la fenêtre et grandit avec les doigts, puis la page est changée. Rien ne s'affiche quand il n'y a nulle part où aller, ni pendant un défilement vertical.
+- La page quittée qui glisse couvre toute la fenêtre (barre latérale comprise), et plus seulement la liste.
+
+## [0.31.1] - 2026-11-24
+
+### Modifié
+- Le balayage à deux doigts fonctionne n'importe où dans la fenêtre (barre latérale et barre d'outils comprises), et plus seulement au-dessus de la liste.
+- Le balayage est animé, comme dans Chrome : la page quittée glisse dans le sens du balayage (vers la droite pour « précédent », vers la gauche pour « suivant ») en s'estompant, et la nouvelle page apparaît dessous. Rien ne glisse quand il n'y a nulle part où aller.
+
+## [0.31.0] - 2026-11-24
+
+Les fichiers passent d'un onglet à l'autre.
+
+### Ajouté
+- Quand on glisse des fichiers sur un onglet de la barre d'onglets et qu'on les y maintient environ 0,7 seconde, l'onglet passe au premier plan, comme dans le Finder : on peut alors les déposer dans son dossier ou dans sa barre latérale. Déposer directement sur l'onglet n'est pas possible : la barre d'onglets de macOS ne reçoit pas de fichiers, et la remplacer par une barre dessinée par BetterFinder est un choix plus lourd, qui reste à décider.
+
+## [0.30.0] - 2026-11-24
+
+Le balayage du pavé tactile.
+
+### Ajouté
+- Un balayage à deux doigts vers la droite sur la liste revient au dossier précédent, vers la gauche va au dossier suivant, comme dans Chrome. Il est ignoré quand la liste a elle-même quelque chose à faire défiler sur le côté (colonnes plus larges que la fenêtre) et quand le mouvement est surtout vertical. Le balayage à trois doigts, s'il est choisi dans les réglages du pavé tactile, fonctionne aussi.
+
+## [0.29.0] - 2026-11-24
+
+Toutes les applications dans « Ouvrir avec ».
+
+### Ajouté
+- Le sous-menu « Ouvrir avec » du clic droit a une entrée « Toutes les applications », qui liste chaque application installée (`/Applications`, `/System/Applications` et ses `Utilities`, Safari, `~/Applications`), et pas seulement celles qui disent savoir ouvrir ce type de fichier : environ la moitié manquait jusque-là. « Autre… » reste pour une application rangée ailleurs.
+
 ## [0.28.1] - 2026-11-24
 
 ### Corrigé

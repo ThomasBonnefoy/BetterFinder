@@ -492,6 +492,12 @@ final class BrowserModel {
         return openWith.applications(first)
     }
 
+    /// Every installed application, for "Toutes les applications": the ones
+    /// that can open the file are only some of them.
+    func allApplications() -> [OpenWithApp] {
+        openWith.allApplications()
+    }
+
     func openSelection(with app: URL) {
         let files = filesToOpenWith
         guard !files.isEmpty else { return }
