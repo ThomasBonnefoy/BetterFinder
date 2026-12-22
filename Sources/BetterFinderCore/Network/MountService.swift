@@ -8,6 +8,9 @@ public enum MountError: Error, Equatable, Sendable {
     case authenticationFailed
     /// The server did not answer.
     case serverUnreachable
+    /// The system's mount service never came back: the request was dropped
+    /// instead of waiting for ever.
+    case timedOut
     /// The server answered but has no such share.
     case shareNotFound
     /// The volume is in use and could not be disconnected.
@@ -42,7 +45,16 @@ public protocol DriveMounting: Sendable {
 public struct NetFSMountService: DriveMounting {
     private static let queue = DispatchQueue(label: "betterfinder.mount", attributes: .concurrent)
 
-    public init() {}
+    /// How long a mount may take before it is given up. NetFS asks the system
+    /// authentication agent, and when that agent hangs the request would
+    /// never return. The login window needs time to be filled in.
+    public let silentTimeout: TimeInterval
+    public let interactiveTimeout: TimeInterval
+
+    public init(silentTimeout: TimeInterval = 30, interactiveTimeout: TimeInterval = 180) {
+        self.silentTimeout = silentTimeout
+        self.interactiveTimeout = interactiveTimeout
+    }
 
     public func mount(_ drive: NetworkDrive, allowUI: Bool) async throws -> URL {
         // String values of the NetFS option keys (C macros Swift cannot see).
@@ -56,6 +68,9 @@ public struct NetFSMountService: DriveMounting {
         ])
         let user = drive.username.flatMap { $0.isEmpty ? nil : $0 }
 
+        let timeout = allowUI ? interactiveTimeout : silentTimeout
+        let once = ResumeOnce()
+
         return try await withCheckedThrowingContinuation { continuation in
             var requestID: AsyncRequestID?
             let status = NetFSMountURLAsync(
@@ -68,6 +83,8 @@ public struct NetFSMountService: DriveMounting {
                 &requestID,
                 Self.queue
             ) { status, _, mountPoints in
+                // The timeout may have answered already.
+                guard once.claim() else { return }
                 let paths = mountPoints as? [String] ?? []
                 // EEXIST: the share was already mounted, which is fine.
                 if status == 0 || status == EEXIST, let path = paths.first {
@@ -81,7 +98,16 @@ public struct NetFSMountService: DriveMounting {
             // A non-zero result means the request never started: the block
             // above will not be called.
             if status != 0 {
-                continuation.resume(throwing: MountError(status: status))
+                if once.claim() {
+                    continuation.resume(throwing: MountError(status: status))
+                }
+                return
+            }
+            let request = SendableRequest(id: requestID)
+            Self.queue.asyncAfter(deadline: .now() + timeout) {
+                guard once.claim() else { return }
+                if let id = request.id { NetFSMountURLCancel(id) }
+                continuation.resume(throwing: MountError.timedOut)
             }
         }
     }
@@ -97,4 +123,23 @@ public struct NetFSMountService: DriveMounting {
             }
         }
     }
+}
+
+/// Lets exactly one caller through.
+private final class ResumeOnce: @unchecked Sendable {
+    private let lock = NSLock()
+    private var claimed = false
+
+    func claim() -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        if claimed { return false }
+        claimed = true
+        return true
+    }
+}
+
+/// NetFS request handle, only ever used to cancel the request.
+private struct SendableRequest: @unchecked Sendable {
+    let id: AsyncRequestID?
 }

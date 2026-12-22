@@ -252,10 +252,15 @@ public final class DriveMonitor {
                 && statuses[drive.id] == .available
                 && !autoReconnectBlocked.contains(drive.id)
         }
+        // One silent attempt per time the server comes back.
         for drive in candidates {
-            // One silent attempt per time the server comes back.
             autoReconnectBlocked.insert(drive.id)
-            await connect(drive.id, allowUI: false)
+        }
+        // Together, so that one slow mount does not hold up the others.
+        await withTaskGroup(of: Void.self) { group in
+            for drive in candidates {
+                group.addTask { await self.connect(drive.id, allowUI: false) }
+            }
         }
     }
 
