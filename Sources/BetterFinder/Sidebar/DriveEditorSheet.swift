@@ -38,7 +38,7 @@ struct DriveEditorSheet: View {
                 TextField("Utilisateur", text: $username, prompt: Text("Facultatif"))
             } footer: {
                 // verbatim: a plain Text would read the backslashes as Markdown escapes.
-                Text(verbatim: "L'adresse peut aussi s'écrire \\\\serveur\\partage ou serveur/partage. Le mot de passe est demandé par macOS à la première connexion et conservé dans le Trousseau.")
+                Text(verbatim: "L'adresse peut aussi s'écrire \\\\serveur\\partage ou serveur/partage. Le mot de passe est demandé par macOS à la première connexion et conservé dans le Trousseau : un mot de passe écrit dans l'adresse n'est pas enregistré.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)

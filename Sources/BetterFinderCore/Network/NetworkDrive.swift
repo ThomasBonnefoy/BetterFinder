@@ -4,6 +4,7 @@ import Foundation
 /// is reachable right now.
 ///
 /// No password is ever stored here: macOS keeps credentials in the Keychain.
+/// One typed in the address (`smb://user:secret@server/share`) is dropped.
 public struct NetworkDrive: Identifiable, Codable, Hashable, Sendable {
     public var id: UUID
     /// Name shown in the sidebar.
@@ -24,9 +25,29 @@ public struct NetworkDrive: Identifiable, Codable, Hashable, Sendable {
     ) {
         self.id = id
         self.name = name
-        self.url = url
-        self.username = username
+        self.url = Self.withoutPassword(url)
+        // The account typed in the address is kept as the account to use.
+        self.username = username ?? url.user(percentEncoded: false).flatMap { $0.isEmpty ? nil : $0 }
         self.reconnectAutomatically = reconnectAutomatically
+    }
+
+    /// `url` without the password of its `user:password@` part, which would
+    /// otherwise be written in clear text in the drives file and shown in the
+    /// sidebar. Left unchanged when it holds none.
+    public static func withoutPassword(_ url: URL) -> URL {
+        guard url.password(percentEncoded: false) != nil,
+              var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        else { return url }
+        components.password = nil
+        return components.url ?? url
+    }
+
+    /// This drive with no password in its address, as read from a file
+    /// written by an earlier version.
+    func sanitized() -> NetworkDrive {
+        NetworkDrive(
+            id: id, name: name, url: url, username: username,
+            reconnectAutomatically: reconnectAutomatically)
     }
 
     public var scheme: String { url.scheme?.lowercased() ?? "" }
@@ -77,7 +98,7 @@ public struct NetworkDrive: Identifiable, Codable, Hashable, Sendable {
         // A server alone is not a drive: a share (or export) is needed.
         let share = url.path(percentEncoded: false).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         guard !share.isEmpty else { return nil }
-        return url
+        return withoutPassword(url)
     }
 
     /// Default sidebar name for an address: the last folder of the share.

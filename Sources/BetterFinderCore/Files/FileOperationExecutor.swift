@@ -330,7 +330,10 @@ public struct FileOperationExecutor: Sendable {
         let process = Process()
         process.executableURL = URL(filePath: "/usr/bin/zip")
         process.currentDirectoryURL = parent
-        process.arguments = ["-q", "-r", "-y", "-X", destination.path] + sources.map(\.lastPathComponent)
+        // "./" before each name: a file called "-T" or "-TT" would otherwise be
+        // read by `zip` as an option, and the second one runs a command. The
+        // archive still stores the bare names.
+        process.arguments = ["-q", "-r", "-y", "-X", destination.path] + sources.map { "./" + $0.lastPathComponent }
         let output = Pipe()
         process.standardOutput = output
         process.standardError = output

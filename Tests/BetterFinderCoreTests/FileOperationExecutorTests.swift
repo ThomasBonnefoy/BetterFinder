@@ -290,6 +290,25 @@ import Testing
         #expect(entries(of: root.appending(path: "Archive.zip")) == ["a.txt", "b.txt"])
     }
 
+    @Test func aNameLikeAnOptionIsNotReadAsOne() throws {
+        defer { cleanUp() }
+        // "-T" and "-TT" make `zip` test the archive with the next argument
+        // as a command: a folder holding such names must not run anything.
+        let marker = root.appending(path: "ran.txt")
+        let script = root.appending(path: "cmd.sh")
+        try Data("#!/bin/sh\ntouch '\(marker.path)'\n".utf8).write(to: script)
+        try files.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+        try Data("x".utf8).write(to: root.appending(path: "-T"))
+        try Data("x".utf8).write(to: root.appending(path: "-TT"))
+
+        let outcome = executor.execute(.compress(
+            ["-T", "-TT", "cmd.sh"].map { root.appending(path: $0) }, in: root, name: "Odd.zip"))
+
+        #expect(outcome.failure == nil)
+        #expect(!files.fileExists(atPath: marker.path))
+        #expect(entries(of: root.appending(path: "Odd.zip")) == ["-T", "-TT", "cmd.sh"])
+    }
+
     @Test func itemsFromDifferentFoldersAreRefused() {
         defer { cleanUp() }
         let outcome = executor.execute(.compress(

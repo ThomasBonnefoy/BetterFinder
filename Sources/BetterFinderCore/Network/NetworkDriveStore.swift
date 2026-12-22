@@ -24,7 +24,12 @@ public struct NetworkDriveStore: Sendable {
     public func load() throws -> [NetworkDrive] {
         guard FileManager.default.fileExists(atPath: fileURL.path) else { return [] }
         let data = try Data(contentsOf: fileURL)
-        return try JSONDecoder().decode(Document.self, from: data).drives
+        let saved = try JSONDecoder().decode(Document.self, from: data).drives
+        // A file written by an earlier version may hold a password typed in
+        // an address: take it out and rewrite the file without it.
+        let drives = saved.map { $0.sanitized() }
+        if drives != saved { try? save(drives) }
+        return drives
     }
 
     public func save(_ drives: [NetworkDrive]) throws {
@@ -34,7 +39,9 @@ public struct NetworkDriveStore: Sendable {
         )
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        let data = try encoder.encode(Document(drives: drives))
+        let data = try encoder.encode(Document(drives: drives.map { $0.sanitized() }))
         try data.write(to: fileURL, options: .atomic)
+        // Only for the user: the file names the servers they connect to.
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: fileURL.path)
     }
 }
