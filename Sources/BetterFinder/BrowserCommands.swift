@@ -71,7 +71,7 @@ struct BrowserCommands: Commands {
             Toggle("Afficher les fichiers masqués", isOn: showHidden)
                 .keyboardShortcut(".", modifiers: [.command, .shift])
                 .disabled(model == nil)
-            Toggle("Panneau d'aperçu", isOn: showsPreviewPane)
+            Toggle("Panneau d'informations", isOn: showsPreviewPane)
                 .keyboardShortcut("p", modifiers: .option)
                 .disabled(model == nil)
             Toggle("Afficher les extensions de nom de fichier", isOn: showsExtensions)

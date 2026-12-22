@@ -68,7 +68,7 @@ struct SettingsView: View {
                 }
                 Toggle("Afficher les fichiers masqués dans les nouvelles fenêtres", isOn: $showsHiddenFiles)
                 Toggle("Afficher les extensions de nom de fichier dans les nouvelles fenêtres", isOn: $showsExtensions)
-                Toggle("Ouvrir le panneau d'aperçu dans les nouvelles fenêtres", isOn: $showsPreviewPane)
+                Toggle("Ouvrir le panneau d'informations dans les nouvelles fenêtres", isOn: $showsPreviewPane)
             }
             Section("Barre latérale") {
                 Toggle("Développer jusqu'au dossier ouvert", isOn: $sidebarFollowsLocation)

@@ -23,91 +23,18 @@ struct SidebarView: View {
     private var favoriteStore: FavoriteStore { .shared }
     private var favorites: [Favorite] { favoriteStore.urls.map(Favorite.init(url:)) }
     @State private var confirmsFavoritesReset = false
+    @AppStorage(SidebarSettings.sectionOrderKey) private var savedSectionOrder = ""
+    private var sectionOrder: SidebarSectionOrder { SidebarSectionOrder(savedSectionOrder) }
 
     var body: some View {
         List(selection: selection) {
-            Label(BrowserModel.computerName, systemImage: "desktopcomputer")
-                .sidebarRow { model.showComputer() }
-                .tag(SidebarItem.computer)
-
-            Section {
-                ForEach(favorites) { favorite in
-                    FolderBranch(node: FolderTreeNode(root: favorite.url, url: favorite.url), model: model) {
-                        FavoriteRow(favorite: favorite, model: model)
-                            .contextMenu { favoriteMenu(for: favorite.url) }
-                    }
+            ForEach(sectionOrder.sections, id: \.self) { section in
+                switch section {
+                case .computer: computerSection
+                case .favorites: favoritesSection
+                case .drives: drivesSection
+                case .places: placesSection
                 }
-            } header: {
-                HStack {
-                    Text("Favoris")
-                    Spacer()
-                    Button("Ajouter un dossier aux favoris", systemImage: "plus") { chooseFavorites() }
-                        .labelStyle(.iconOnly)
-                        .buttonStyle(.plain)
-                        .help("Ajouter un dossier aux favoris")
-                }
-                // Drop a folder on the title to add it.
-                .contentShape(Rectangle())
-                .dropDestination(for: URL.self) { urls, _ in
-                    let folders = urls.filter(Self.isFolder)
-                    guard !folders.isEmpty else { return false }
-                    favoriteStore.add(folders)
-                    return true
-                }
-            }
-
-            Section {
-                ForEach(driveMonitor.drives) { drive in
-                    if let root = mountedRoot(of: drive) {
-                        FolderBranch(node: FolderTreeNode(root: root, url: root), model: model) {
-                            driveRow(drive)
-                        }
-                    } else {
-                        // Not connected: the row stays, with nothing to unfold.
-                        driveRow(drive)
-                    }
-                }
-                if driveMonitor.drives.isEmpty {
-                    Button {
-                        model.driveEditor = DriveEditorRequest()
-                    } label: {
-                        Label("Ajouter un lecteur…", systemImage: "plus")
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.secondary)
-                }
-            } header: {
-                HStack {
-                    Text("Lecteurs réseau")
-                    Spacer()
-                    Button("Ajouter un lecteur réseau", systemImage: "plus") {
-                        model.driveEditor = DriveEditorRequest()
-                    }
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(.plain)
-                    .help("Ajouter un lecteur réseau")
-                }
-            }
-
-            Section("Emplacements") {
-                ForEach(localVolumes) { volume in
-                    let url = BrowserModel.normalized(volume.url)
-                    FolderBranch(node: FolderTreeNode(root: url, url: url), model: model) {
-                        Label(volume.name, systemImage: volume.symbolName)
-                            .sidebarRow { model.navigate(to: url) }
-                            .tag(SidebarItem.place(url))
-                            .contextMenu { placeMenu(for: url) }
-                            .folderDrop(on: url, model: model)
-                            .opensInNewTabOnMiddleClick(url, model: model)
-                    }
-                }
-                // Files dropped on the Trash are put in it.
-                Label(DisplayName.trash, systemImage: "trash")
-                    .sidebarRow { model.showTrash() }
-                    .tag(SidebarItem.place(model.trashURL))
-                    .contextMenu { trashMenu }
-                    .folderDrop(on: model.trashURL, model: model)
-                    .opensInNewTabOnMiddleClick(model.trashURL, model: model)
             }
         }
         .listStyle(.sidebar)
@@ -137,6 +64,133 @@ struct SidebarView: View {
         } message: { _ in
             Text("Le lecteur n'est pas effacé : seul son raccourci disparaît. Vous pourrez l'ajouter à nouveau.")
         }
+    }
+
+    // MARK: - Sections
+
+    private var computerSection: some View {
+        Section {
+            Label(BrowserModel.computerName, systemImage: "desktopcomputer")
+                .sidebarRow { model.showComputer() }
+                .tag(SidebarItem.computer)
+                .movableSection(.computer, order: $savedSectionOrder)
+        }
+    }
+
+    private var favoritesSection: some View {
+        Section {
+            ForEach(favorites) { favorite in
+                FolderBranch(node: FolderTreeNode(root: favorite.url, url: favorite.url), model: model) {
+                    FavoriteRow(favorite: favorite, model: model)
+                        .contextMenu { favoriteMenu(for: favorite.url) }
+                }
+            }
+        } header: {
+            sectionHeader(.favorites) {
+                Text("Favoris")
+                Spacer()
+                Button("Ajouter un dossier aux favoris", systemImage: "plus") { chooseFavorites() }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.plain)
+                    .help("Ajouter un dossier aux favoris")
+            }
+            // Drop a folder on the title to add it.
+            .dropDestination(for: URL.self) { urls, _ in
+                let folders = urls.filter(Self.isFolder)
+                guard !folders.isEmpty else { return false }
+                favoriteStore.add(folders)
+                return true
+            }
+        }
+    }
+
+    private var drivesSection: some View {
+        Section {
+            ForEach(driveMonitor.drives) { drive in
+                if let root = mountedRoot(of: drive) {
+                    FolderBranch(node: FolderTreeNode(root: root, url: root), model: model) {
+                        driveRow(drive)
+                    }
+                } else {
+                    // Not connected: the row stays, with nothing to unfold.
+                    driveRow(drive)
+                }
+            }
+            if driveMonitor.drives.isEmpty {
+                Button {
+                    model.driveEditor = DriveEditorRequest()
+                } label: {
+                    Label("Ajouter un lecteur…", systemImage: "plus")
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+            }
+        } header: {
+            sectionHeader(.drives) {
+                Text("Lecteurs réseau")
+                Spacer()
+                Button("Ajouter un lecteur réseau", systemImage: "plus") {
+                    model.driveEditor = DriveEditorRequest()
+                }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.plain)
+                .help("Ajouter un lecteur réseau")
+            }
+        }
+    }
+
+    private var placesSection: some View {
+        Section {
+            ForEach(localVolumes) { volume in
+                let url = BrowserModel.normalized(volume.url)
+                FolderBranch(node: FolderTreeNode(root: url, url: url), model: model) {
+                    HStack {
+                        Label(volume.name, systemImage: volume.symbolName)
+                        if volume.canEject {
+                            Spacer(minLength: 4)
+                            Button("Éjecter « \(volume.name) »", systemImage: "eject.fill") {
+                                model.eject(volume)
+                            }
+                            .labelStyle(.iconOnly)
+                            .buttonStyle(.plain)
+                            .foregroundStyle(.secondary)
+                            .help("Éjecter")
+                        }
+                    }
+                        .sidebarRow { model.navigate(to: url) }
+                        .tag(SidebarItem.place(url))
+                        .contextMenu {
+                            placeMenu(for: url)
+                            if volume.canEject {
+                                Divider()
+                                Button("Éjecter") { model.eject(volume) }
+                            }
+                        }
+                        .folderDrop(on: url, model: model)
+                        .opensInNewTabOnMiddleClick(url, model: model)
+                }
+            }
+            // Files dropped on the Trash are put in it.
+            Label(DisplayName.trash, systemImage: "trash")
+                .sidebarRow { model.showTrash() }
+                .tag(SidebarItem.place(model.trashURL))
+                .contextMenu { trashMenu }
+                .folderDrop(on: model.trashURL, model: model)
+                .opensInNewTabOnMiddleClick(model.trashURL, model: model)
+        } header: {
+            sectionHeader(.places) {
+                Text("Emplacements")
+                Spacer()
+            }
+        }
+    }
+
+    /// The title of a section. Drag it onto another one to move the section,
+    /// or use its menu.
+    private func sectionHeader(_ section: SidebarSection, @ViewBuilder content: () -> some View) -> some View {
+        HStack(content: content)
+            .contentShape(Rectangle())
+            .movableSection(section, order: $savedSectionOrder)
     }
 
     // MARK: - Network drives
@@ -306,6 +360,16 @@ struct SidebarView: View {
 enum SidebarSettings {
     /// Whether the tree unfolds down to the folder shown in the window.
     static let followsLocationKey = "SidebarFollowsLocation"
+    static let sectionOrderKey = "SidebarSectionOrder"
+
+    private static let sectionPrefix = "betterfinder-section:"
+
+    static func sectionPayload(_ section: SidebarSection) -> String { sectionPrefix + section.rawValue }
+
+    static func section(in text: String) -> SidebarSection? {
+        guard text.hasPrefix(sectionPrefix) else { return nil }
+        return SidebarSection(rawValue: String(text.dropFirst(sectionPrefix.count)))
+    }
 }
 
 extension View {
@@ -328,6 +392,31 @@ extension View {
             guard let folder else { return false }
             return model.drop(urls.filter(\.isFileURL), into: folder)
         }
+    }
+}
+
+extension View {
+    /// Lets a section title, or the computer's row, be dragged onto another
+    /// one, and gives it the same moves in a menu. `order` is the saved order.
+    fileprivate func movableSection(_ section: SidebarSection, order saved: Binding<String>) -> some View {
+        let order = SidebarSectionOrder(saved.wrappedValue)
+        func change(_ edit: (inout SidebarSectionOrder) -> Void) {
+            var updated = SidebarSectionOrder(saved.wrappedValue)
+            edit(&updated)
+            saved.wrappedValue = updated.saved
+        }
+        return draggable(SidebarSettings.sectionPayload(section))
+            .dropDestination(for: String.self) { texts, _ in
+                guard let moved = texts.compactMap(SidebarSettings.section(in:)).first else { return false }
+                change { $0.move(moved, onto: section) }
+                return true
+            }
+            .contextMenu {
+                Button("Monter") { change { $0.move(section, by: -1) } }
+                    .disabled(!order.canMove(section, by: -1))
+                Button("Descendre") { change { $0.move(section, by: 1) } }
+                    .disabled(!order.canMove(section, by: 1))
+            }
     }
 }
 

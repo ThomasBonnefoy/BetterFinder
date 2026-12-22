@@ -11,6 +11,8 @@ final class ToolbarLayoutStore {
 
     /// Settings key: the identifiers of the items shown, in order.
     static let defaultsKey = "ToolbarItems"
+    /// Set once the panel's button has been offered to a saved toolbar.
+    static let offeredPreviewPaneKey = "ToolbarOfferedPreviewPane"
 
     private(set) var layout: ToolbarLayout
 
@@ -22,6 +24,12 @@ final class ToolbarLayoutStore {
             layout = ToolbarLayout(items: saved)
         } else {
             layout = .standard
+        }
+        // A toolbar composed before the information panel showed up would
+        // never get its button. Added once: removing it is then final.
+        if !defaults.bool(forKey: Self.offeredPreviewPaneKey) {
+            defaults.set(true, forKey: Self.offeredPreviewPaneKey)
+            add("previewPane")
         }
     }
 

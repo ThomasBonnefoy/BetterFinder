@@ -59,6 +59,22 @@ struct ComputerView: View {
                             CapacityBar(volume: volume)
                         } menu: {
                             placeMenu(for: url)
+                            if volume.canEject {
+                                Divider()
+                                Button("Éjecter") { model.eject(volume) }
+                            }
+                        }
+                        .overlay(alignment: .topTrailing) {
+                            if volume.canEject {
+                                Button("Éjecter « \(volume.name) »", systemImage: "eject.fill") {
+                                    model.eject(volume)
+                                }
+                                .labelStyle(.iconOnly)
+                                .buttonStyle(.plain)
+                                .foregroundStyle(.secondary)
+                                .help("Éjecter")
+                                .padding(10)
+                            }
                         }
                     }
                     tile(.place(model.trashURL), folder: model.trashURL, open: { model.showTrash() }) {
@@ -116,6 +132,15 @@ struct ComputerView: View {
                 .contentShape(Rectangle())
                 .onTapGesture { selection = nil }
         }
+        // The information panel describes the selected tile.
+        .onChange(of: selection) {
+            if case .place(let url) = selection {
+                model.computerSelection = url
+            } else {
+                model.computerSelection = nil
+            }
+        }
+        .onDisappear { model.computerSelection = nil }
         .task { refresh() }
         .onChange(of: model.computerRefreshes) { refresh() }
     }

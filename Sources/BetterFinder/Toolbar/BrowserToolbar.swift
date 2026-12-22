@@ -69,7 +69,7 @@ enum ToolbarItemInfo {
         case "copyPath": "Copier le chemin"
         case "compress": "Compresser"
         case "properties": "Propriétés"
-        case "previewPane": "Panneau d'aperçu"
+        case "previewPane": "Panneau d'informations"
         default: item
         }
     }
@@ -137,8 +137,8 @@ struct ToolbarItemView: View {
             ))
             .help("Afficher les fichiers masqués")
         case "previewPane":
-            Toggle("Panneau d'aperçu", systemImage: "sidebar.right", isOn: $model.showsPreviewPane)
-                .help("Afficher le panneau d'aperçu (Option+P)")
+            Toggle("Panneau d'informations", systemImage: "sidebar.right", isOn: $model.showsPreviewPane)
+                .help("Afficher le panneau d'informations (Option+P)")
         default:
             Button(ToolbarItemInfo.title(of: item), systemImage: ToolbarItemInfo.symbol(of: item)) { run() }
                 .disabled(!isEnabled)

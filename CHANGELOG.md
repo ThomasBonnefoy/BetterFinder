@@ -5,6 +5,9 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 ## [Non publié]
 
 ### Ajouté
+- Barre latérale : « Ce Mac », « Favoris », « Lecteurs réseau » et « Emplacements » se réorganisent en glissant la ligne ou le titre sur un autre, ou par clic droit (« Monter », « Descendre »).
+- Éjecter les clés USB, disques externes et images disque : bouton ⏏ dans la barre latérale et sur « Ce Mac », et « Éjecter » au clic droit. Les images disque (`.dmg`) ont leur propre icône. Une fenêtre qui montrait le disque revient à « Ce Mac ».
+- Panneau d'informations à droite (`Option+P`, ou le bouton de la barre d'outils) : aperçu, type, taille (calculée pour un dossier sur un disque local), contenu, dates, emplacement et attributs de l'élément sélectionné, ou du dossier affiché ; sur « Ce Mac », du dossier ou du disque sélectionné. Une barre d'outils déjà personnalisée reçoit son bouton une fois. Sa largeur se règle en glissant son bord gauche (double-clic : largeur d'origine) et est retenue.
 - « Ouvrir avec » pour les dossiers : sur un ou plusieurs dossiers sélectionnés, et sur le dossier affiché (clic droit dans le vide).
 - Transferts en cours : une copie ou un déplacement qui dure ouvre une fenêtre « Transferts en cours », et la barre d'état de toutes les fenêtres montre la progression des copies et des déplacements. Un clic affiche le détail de chacun (taille faite sur taille totale) avec un bouton pour l'arrêter ; ce qui est déjà transféré reste, le fichier entamé est retiré, et un déplacement arrêté garde l'original.
 - Clic molette sur un dossier pour l'ouvrir dans un nouvel onglet : liste, icônes, barre latérale, « Ce Mac » et barre d'adresse.
@@ -12,6 +15,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 - Glisser-déposer des fichiers sur les dossiers de « Ce Mac » et sur les étapes de la barre d'adresse.
 
 ### Corrigé
+- « Applications » montre toutes les applications, comme le Finder : celles de macOS (`/System/Applications`) sont réunies à celles que vous avez installées, recherche comprise.
+- Le panneau d'aperçu ne s'affichait pas : le bouton, le menu et `Option+P` étaient sans effet.
 - Glisser-déposer : un fichier lâché sur l'icône d'un dossier (liste ou icônes) y va. L'image de l'icône prenait le dépôt pour elle et le refusait. En vue icônes, le dossier visé est maintenant surligné.
 - Lecteurs réseau : quand l'agent de connexion de macOS (`NetAuthSysAgent`) est bloqué et que la connexion reste sur « Connexion… », BetterFinder le relance au bout de 15 secondes et réessaie.
 - Sécurité : parcourir un dossier contenant un dépôt Git téléchargé ne peut plus lancer de commande. Git lisait la configuration du dépôt (`core.fsmonitor`), qui peut désigner un programme exécuté par `git status` ; cette option est maintenant désactivée à chaque appel.

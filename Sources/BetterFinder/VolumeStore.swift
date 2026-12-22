@@ -14,7 +14,8 @@ extension VolumeInfo {
     /// SF Symbol that stands for the volume.
     var symbolName: String {
         if !isLocal { return "externaldrive.connected.to.line.below" }
-        return isEjectable ? "externaldrive" : "internaldrive"
+        if isDiskImage { return "opticaldiscdrive" }
+        return canEject ? "externaldrive" : "internaldrive"
     }
 }
 
