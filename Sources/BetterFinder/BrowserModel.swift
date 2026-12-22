@@ -89,6 +89,9 @@ final class BrowserModel {
     }
     /// Items waiting for the user to confirm their permanent deletion.
     var deleteConfirmation: DeleteConfirmation?
+    /// Copies and moves waiting for answers about names already taken. The
+    /// first one is being asked about.
+    private(set) var conflictPrompts: [ConflictPrompt] = []
     /// The window's undo manager, so that Edit > Undo covers file operations.
     @ObservationIgnored var undoManager: UndoManager?
 
@@ -115,7 +118,10 @@ final class BrowserModel {
     @ObservationIgnored private var runningOperations = 0
     @ObservationIgnored private var hasStarted = false
     @ObservationIgnored private let watcher = DirectoryWatcher()
-    @ObservationIgnored private let executor = FileOperationExecutor()
+    /// Variables so that tests can act as if there were no Trash.
+    @ObservationIgnored var executor = FileOperationExecutor()
+    @ObservationIgnored var trashProbe: @Sendable (URL) -> Bool = { ConflictScanner.hasTrash(for: $0) }
+    @ObservationIgnored private var volumesWithoutTrash: Set<String> = []
     /// Watches the `.git` folder: a commit, a checkout or a `git add` made
     /// elsewhere changes it without touching the folder shown.
     @ObservationIgnored private let gitWatcher = DirectoryWatcher()
@@ -653,11 +659,9 @@ final class BrowserModel {
         let content = clipboard.contents()
         guard !content.urls.isEmpty else { return }
         if content.isCut {
-            perform(.move(sources: content.urls, to: folder), actionName: "le déplacement", activity: "Déplacement…") {
-                [clipboard] in clipboard.clearCut()
-            }
+            transfer(content.urls, to: folder, mode: .move) { [clipboard] in clipboard.clearCut() }
         } else {
-            perform(.copy(sources: content.urls, to: folder), actionName: "la copie", activity: "Copie…")
+            transfer(content.urls, to: folder, mode: .copy)
         }
     }
 
@@ -685,12 +689,7 @@ final class BrowserModel {
             trash(outside)
             return true
         }
-        switch mode {
-        case .copy:
-            perform(.copy(sources: urls, to: folder), actionName: "la copie", activity: "Copie…")
-        case .move:
-            perform(.move(sources: urls, to: folder), actionName: "le déplacement", activity: "Déplacement…")
-        }
+        transfer(urls, to: folder, mode: mode)
         return true
     }
 
@@ -933,6 +932,109 @@ final class BrowserModel {
         }
     }
 
+    // MARK: - Copies and moves
+
+    /// Looks for names already taken, asks about them, then copies or moves.
+    private func transfer(
+        _ urls: [URL],
+        to folder: URL,
+        mode: TransferMode,
+        afterSuccess: (@MainActor () -> Void)? = nil
+    ) {
+        beginActivity("Vérification…")
+        let probe = trashProbe
+        let knownWithoutTrash = volumesWithoutTrash
+        Task {
+            // Away from the main thread: a network drive can be slow.
+            let conflicts = await Task.detached {
+                let hasTrash = !knownWithoutTrash.contains(Self.volume(of: folder)) && probe(folder)
+                return (hasTrash, ConflictScanner.conflicts(of: urls, into: folder, hasTrash: hasTrash))
+            }.value
+            let prompt = ConflictPrompt(
+                urls: urls, folder: folder, mode: mode, hasTrash: conflicts.0,
+                queue: ConflictQueue(conflicts.1), afterSuccess: afterSuccess
+            )
+            // `start` counts its operation before this one stops counting.
+            if conflicts.1.isEmpty {
+                start(prompt)
+            } else {
+                conflictPrompts.append(prompt)
+            }
+            endActivity()
+        }
+    }
+
+    /// Answers the question of the first prompt.
+    func answerConflict(_ resolution: ConflictResolution, applyToAll: Bool) {
+        guard var prompt = conflictPrompts.first, !prompt.isScanning else { return }
+        let merged = prompt.queue.answer(resolution, applyToAll: applyToAll)
+        guard !merged.isEmpty else {
+            conflictPrompts[0] = prompt
+            finishPromptIfAnswered()
+            return
+        }
+        prompt.isScanning = true
+        conflictPrompts[0] = prompt
+        let (id, urls, hasTrash) = (prompt.id, prompt.urls, prompt.hasTrash)
+        Task {
+            let nested = await Task.detached {
+                merged.flatMap {
+                    ConflictScanner.conflicts(
+                        merging: $0.source.url, into: $0.existing.url, sources: urls, hasTrash: hasTrash
+                    )
+                }
+            }.value
+            // Cancelled meanwhile.
+            guard conflictPrompts.first?.id == id else { return }
+            conflictPrompts[0].queue.insert(nested)
+            conflictPrompts[0].isScanning = false
+            finishPromptIfAnswered()
+        }
+    }
+
+    /// Drops the copy or the move being asked about: nothing was touched.
+    func cancelConflict() {
+        if !conflictPrompts.isEmpty { conflictPrompts.removeFirst() }
+    }
+
+    private func finishPromptIfAnswered() {
+        guard let prompt = conflictPrompts.first, prompt.queue.current == nil else { return }
+        conflictPrompts.removeFirst()
+        // Starting nothing keeps what could be redone.
+        if prompt.urls.allSatisfy({ prompt.queue.resolutions[$0] == .skip }) { return }
+        start(prompt)
+    }
+
+    private func start(_ prompt: ConflictPrompt) {
+        let resolutions = prompt.queue.resolutions
+        switch prompt.mode {
+        case .copy:
+            perform(
+                .copy(sources: prompt.urls, to: prompt.folder, resolutions: resolutions),
+                actionName: "la copie", activity: "Copie…", afterSuccess: prompt.afterSuccess
+            )
+        case .move:
+            perform(
+                .move(sources: prompt.urls, to: prompt.folder, resolutions: resolutions),
+                actionName: "le déplacement", activity: "Déplacement…", afterSuccess: prompt.afterSuccess
+            )
+        }
+    }
+
+    private nonisolated static func volume(of folder: URL) -> String {
+        (try? folder.resourceValues(forKeys: [.volumeURLKey]))?.volume?.path ?? folder.path
+    }
+
+    private func beginActivity(_ name: String) {
+        runningOperations += 1
+        activity = name
+    }
+
+    private func endActivity() {
+        runningOperations -= 1
+        if runningOperations == 0 { activity = nil }
+    }
+
     /// Runs an operation in the background and makes it undoable.
     ///
     /// The undo entry is registered right away, while the operation is still
@@ -957,8 +1059,7 @@ final class BrowserModel {
             undoManager.setActionName(actionName)
         }
 
-        runningOperations += 1
-        self.activity = activity
+        beginActivity(activity)
         // Copies and moves can take long: they are listed, with their
         // progress, in every window.
         let transfer = TransferCenter.shared.begin(operation)
@@ -967,10 +1068,7 @@ final class BrowserModel {
             let outcome = await executor.run(operation, monitor: transfer?.monitor)
             if let transfer { TransferCenter.shared.end(transfer) }
 
-            runningOperations -= 1
-            if runningOperations == 0 {
-                self.activity = nil
-            }
+            endActivity()
             record.inverse = outcome.undo
             if outcome.undo == nil {
                 // Nothing to undo: drop the entry registered up front.
@@ -978,7 +1076,7 @@ final class BrowserModel {
                 undoRecords.removeAll { $0 === record }
             }
             if let failure = outcome.failure {
-                present(failure)
+                present(failure, from: operation)
             } else if !outcome.isCancelled {
                 afterSuccess?()
             }
@@ -1006,7 +1104,7 @@ final class BrowserModel {
         perform(operation, actionName: actionName, activity: "Annulation…")
     }
 
-    private func present(_ failure: FileOperationFailure) {
+    private func present(_ failure: FileOperationFailure, from operation: FileOperation) {
         let name = failure.url?.lastPathComponent ?? ""
         switch failure.reason {
         case .trashUnavailable:
@@ -1024,6 +1122,18 @@ final class BrowserModel {
             alert = OperationAlert(
                 title: "Compression impossible",
                 message: "Les éléments à compresser doivent être dans le même dossier."
+            )
+        case .replaceNeedsTrash:
+            // The folder written to, which is not always the one shown.
+            switch operation {
+            case .copy(_, let folder, _), .move(_, let folder, _):
+                volumesWithoutTrash.insert(Self.volume(of: folder))
+            default:
+                break
+            }
+            alert = OperationAlert(
+                title: "« \(name) » n'a pas été remplacé",
+                message: "Ce lecteur n'a pas de corbeille : l'ancien élément est intact. Recommencez pour le remplacer définitivement."
             )
         case .intoItself:
             alert = OperationAlert(
@@ -1373,6 +1483,19 @@ struct DeleteConfirmation: Identifiable {
     let becauseNoTrash: Bool
     /// True when these are all the items of the Trash, which is being emptied.
     var emptiesTrash = false
+}
+
+/// A copy or a move that has questions to ask before it starts.
+struct ConflictPrompt: Identifiable {
+    let id = UUID()
+    let urls: [URL]
+    let folder: URL
+    let mode: TransferMode
+    let hasTrash: Bool
+    var queue: ConflictQueue
+    let afterSuccess: (@MainActor () -> Void)?
+    /// True while the content of merged folders is being looked at.
+    var isScanning = false
 }
 
 /// One entry of the undo stack. `inverse` is filled when the operation it

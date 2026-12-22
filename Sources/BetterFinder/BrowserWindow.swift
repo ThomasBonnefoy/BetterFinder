@@ -143,6 +143,15 @@ struct BrowserWindow: View {
                 ? "Ce lecteur n'a pas de corbeille. La suppression est immédiate et ne peut pas être annulée."
                 : "Cette action ne peut pas être annulée.")
         }
+        // Closing is decided by the model: a setter that cancelled would also
+        // drop the question waiting behind this one.
+        .sheet(item: Binding(get: { model.conflictPrompts.first }, set: { _ in })) { _ in
+            ConflictSheet(model: model)
+        }
+        // Files dropped on a tab in the background: show who is asking.
+        .onChange(of: model.conflictPrompts.first?.id) { _, id in
+            if id != nil, let window { window.tabGroup?.selectedWindow = window }
+        }
         .sheet(item: $model.batchRenameRequest) { request in
             BatchRenameSheet(request: request, apply: { model.renameMany($0) }, cancel: { model.batchRenameRequest = nil })
         }

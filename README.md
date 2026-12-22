@@ -12,7 +12,8 @@ L'idée de départ : garder les **lecteurs réseau toujours visibles dans la bar
 - **Vue « Ce Mac »** (l'équivalent de « Ce PC ») : favoris, disques avec leur espace libre, lecteurs réseau avec leur état
 - **Onglets**, avec la barre d'onglets de macOS : `Cmd+T`, « Ouvrir dans un nouvel onglet » au clic droit ; des fichiers déposés sur un onglet vont dans son dossier, et maintenus un instant ils l'ouvrent, pour viser un sous-dossier
 - Liste détaillée triable (nom, date de modification, type, taille), dossiers en premier, ou grille d'icônes (`Cmd+1`, `Cmd+2`)
-- Couper, copier, coller, renommer, corbeille, nouveau dossier et nouveau document, avec annulation ; rien n'est jamais écrasé
+- Couper, copier, coller, renommer, corbeille, nouveau dossier et nouveau document, avec annulation
+- Nom déjà pris à la copie ou au déplacement : remplacer (l'ancien va à la corbeille), conserver les deux, fusionner les dossiers ou ignorer, avec « appliquer à tous » ; rien n'est écrasé sans le demander
 - Glisser-déposer entre dossiers, fenêtres, onglets, barre latérale et Finder : déplacement dans le même disque, copie vers un autre (`Option` force la copie, `Cmd` le déplacement)
 - Copies et déplacements avec leur progression dans une fenêtre et dans la barre d'état, et un bouton pour les arrêter
 - Recherche par nom dans le dossier et ses sous-dossiers (`Cmd+F`), sans tenir compte des accents ni des majuscules

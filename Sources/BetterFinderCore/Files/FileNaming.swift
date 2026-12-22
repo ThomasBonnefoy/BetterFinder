@@ -55,13 +55,19 @@ public enum FileNaming {
         names.count == 1 ? names[0] + ".zip" : multiple + ".zip"
     }
 
+    /// True when something has this name, a broken link included.
+    public static func itemExists(_ url: URL) -> Bool {
+        var info = stat()
+        return lstat(url.path, &info) == 0
+    }
+
     /// A free name in `folder`, starting from `name`: "a.txt", then
     /// "a (2).txt", "a (3).txt"…
     public static func availableURL(
         for name: String,
         in folder: URL,
         isDirectory: Bool,
-        exists: (URL) -> Bool = { FileManager.default.fileExists(atPath: $0.path) }
+        exists: (URL) -> Bool = FileNaming.itemExists
     ) -> URL {
         let (base, ext) = split(name, isDirectory: isDirectory)
         var candidate = folder.appending(path: name)
@@ -80,7 +86,7 @@ public enum FileNaming {
         in folder: URL,
         isDirectory: Bool,
         suffix: String,
-        exists: (URL) -> Bool = { FileManager.default.fileExists(atPath: $0.path) }
+        exists: (URL) -> Bool = FileNaming.itemExists
     ) -> URL {
         let (base, ext) = split(name, isDirectory: isDirectory)
         return availableURL(

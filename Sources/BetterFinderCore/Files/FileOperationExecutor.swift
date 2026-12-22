@@ -24,6 +24,14 @@ public struct FileOperationExecutor: Sendable {
         return first.isEqual(second)
     }
 
+    /// Sends an item to the Trash and says where it went. A property so that
+    /// tests can use another folder, or act as if there were no Trash.
+    var trashItem: @Sendable (URL) throws -> URL? = { url in
+        var trashed: NSURL?
+        try FileManager.default.trashItem(at: url, resultingItemURL: &trashed)
+        return trashed as URL?
+    }
+
     public init(copySuffix: String = " - Copie") {
         self.copySuffix = copySuffix
     }
@@ -42,10 +50,16 @@ public struct FileOperationExecutor: Sendable {
     /// `monitor` follows the progress of a copy or a move, and stops it.
     public func execute(_ operation: FileOperation, monitor: TransferMonitor? = nil) -> FileOperationOutcome {
         switch operation {
-        case .copy(let sources, let folder):
-            return copy(sources, to: folder, monitor: monitor ?? TransferMonitor())
-        case .move(let sources, let folder):
-            return move(sources, to: folder, monitor: monitor ?? TransferMonitor())
+        case .copy(let sources, let folder, let resolutions):
+            return transfer(sources, to: folder, isMove: false, resolutions: resolutions, monitor: monitor ?? TransferMonitor())
+        case .move(let sources, let folder, let resolutions):
+            return transfer(sources, to: folder, isMove: true, resolutions: resolutions, monitor: monitor ?? TransferMonitor())
+        case .sequence(let operations):
+            return sequence(operations)
+        case .makeFolder(let url):
+            return makeFolder(url)
+        case .removeEmptyFolder(let url):
+            return removeEmptyFolder(url)
         case .moveExact(let moves):
             return moveExact(moves)
         case .rename(let url, let newName):
@@ -65,105 +79,13 @@ public struct FileOperationExecutor: Sendable {
         }
     }
 
-    // MARK: - Copy and move
-
-    private func copy(_ sources: [URL], to folder: URL, monitor: TransferMonitor) -> FileOperationOutcome {
-        let copier = ItemCopier(monitor: monitor)
-        let sizes = sources.map(copier.size(of:))
-        monitor.setTotal(sizes.reduce(0, +))
-        var done: Int64 = 0
-        var created: [URL] = []
-        var failure: FileOperationFailure?
-        var cancelled = false
-
-        for (index, source) in sources.enumerated() {
-            let remaining = Array(sources[index...])
-            if contains(source, folder) {
-                failure = FileOperationFailure(reason: .intoItself, url: source, remaining: remaining)
-                break
-            }
-            let isDirectory = Self.isDirectory(source)
-            let name = source.lastPathComponent
-            let destination = Self.sameFolder(source.deletingLastPathComponent(), folder)
-                ? FileNaming.copyURL(for: name, in: folder, isDirectory: isDirectory, suffix: copySuffix)
-                : FileNaming.availableURL(for: name, in: folder, isDirectory: isDirectory)
-            do {
-                try copier.copy(source, to: destination, base: done, size: sizes[index])
-                done += sizes[index]
-                created.append(destination)
-            } catch is ItemCopier.Cancelled {
-                cancelled = true
-                break
-            } catch {
-                failure = Self.failure(error, url: source, remaining: remaining)
-                break
-            }
-        }
-        return FileOperationOutcome(
-            affected: created,
-            undo: created.isEmpty ? nil : .trash(created),
-            failure: failure,
-            isCancelled: cancelled
-        )
-    }
-
-    private func move(_ sources: [URL], to folder: URL, monitor: TransferMonitor) -> FileOperationOutcome {
-        let files = FileManager.default
-        let copier = ItemCopier(monitor: monitor)
-        // Within a volume a move is a rename, over at once: only what goes
-        // to another volume has bytes to count.
-        let sizes = sources.map { isSameVolume($0, folder) ? nil : Optional(copier.size(of: $0)) }
-        monitor.setTotal(sizes.reduce(0) { $0 + ($1 ?? 0) })
-        var transferred: Int64 = 0
-        var done: [FileMove] = []
-        var failure: FileOperationFailure?
-        var cancelled = false
-
-        for (index, source) in sources.enumerated() {
-            // Moving something where it already is changes nothing.
-            if Self.sameFolder(source.deletingLastPathComponent(), folder) { continue }
-            let remaining = Array(sources[index...])
-            if contains(source, folder) {
-                failure = FileOperationFailure(reason: .intoItself, url: source, remaining: remaining)
-                break
-            }
-            let destination = FileNaming.availableURL(
-                for: source.lastPathComponent,
-                in: folder,
-                isDirectory: Self.isDirectory(source)
-            )
-            do {
-                if monitor.isCancelled { throw ItemCopier.Cancelled() }
-                if let size = sizes[index] {
-                    // The original goes only once the whole copy is there.
-                    try copier.copy(source, to: destination, base: transferred, size: size)
-                    transferred += size
-                    try files.removeItem(at: source)
-                } else {
-                    monitor.report(doneBytes: transferred, currentName: source.lastPathComponent)
-                    try files.moveItem(at: source, to: destination)
-                }
-                done.append(FileMove(from: source, to: destination))
-            } catch is ItemCopier.Cancelled {
-                cancelled = true
-                break
-            } catch {
-                failure = Self.failure(error, url: source, remaining: remaining)
-                break
-            }
-        }
-        return FileOperationOutcome(
-            affected: done.map(\.to),
-            undo: done.isEmpty ? nil : .moveExact(done.reversed().map(\.reversed)),
-            failure: failure,
-            isCancelled: cancelled
-        )
-    }
+    // MARK: - Exact moves
 
     private func moveExact(_ moves: [FileMove]) -> FileOperationOutcome {
         let files = FileManager.default
         var done: [FileMove] = []
         var failure: FileOperationFailure?
+        if let gone = Self.missing(in: moves) { return FileOperationOutcome(failure: gone) }
 
         for (index, move) in moves.enumerated() {
             let remaining = moves[index...].map(\.from)
@@ -282,15 +204,12 @@ public struct FileOperationExecutor: Sendable {
     // MARK: - Trash and delete
 
     private func trash(_ urls: [URL]) -> FileOperationOutcome {
-        let files = FileManager.default
         var restores: [FileMove] = []
         var failure: FileOperationFailure?
 
         for (index, url) in urls.enumerated() {
             do {
-                var trashed: NSURL?
-                try files.trashItem(at: url, resultingItemURL: &trashed)
-                if let trashed = trashed as URL? {
+                if let trashed = try trashItem(url) {
                     restores.append(FileMove(from: trashed, to: url))
                 }
             } catch {
@@ -403,22 +322,22 @@ public struct FileOperationExecutor: Sendable {
 
     // MARK: - Helpers
 
-    private static func isDirectory(_ url: URL) -> Bool {
+    static func isDirectory(_ url: URL) -> Bool {
         (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory ?? false
     }
 
-    private static func sameFolder(_ lhs: URL, _ rhs: URL) -> Bool {
+    static func sameFolder(_ lhs: URL, _ rhs: URL) -> Bool {
         lhs.standardizedFileURL.path == rhs.standardizedFileURL.path
     }
 
     /// True when `folder` is `item` itself or lies inside it.
-    private func contains(_ item: URL, _ folder: URL) -> Bool {
+    func contains(_ item: URL, _ folder: URL) -> Bool {
         let itemPath = item.standardizedFileURL.path
         let folderPath = folder.standardizedFileURL.path
         return folderPath == itemPath || folderPath.hasPrefix(itemPath + "/")
     }
 
-    private static func failure(_ error: Error, url: URL, remaining: [URL]) -> FileOperationFailure {
+    static func failure(_ error: Error, url: URL, remaining: [URL]) -> FileOperationFailure {
         FileOperationFailure(reason: .system(error.localizedDescription), url: url, remaining: remaining)
     }
 }
