@@ -51,9 +51,9 @@ final class TransferCenter {
         let sources: [URL]
         let folder: URL
         switch operation {
-        case .copy(let items, let destination):
+        case .copy(let items, let destination, _):
             (verb, sources, folder) = ("Copie", items, destination)
-        case .move(let items, let destination):
+        case .move(let items, let destination, _):
             (verb, sources, folder) = ("Déplacement", items, destination)
         default:
             return nil

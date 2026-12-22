@@ -2,7 +2,7 @@ import AppKit
 import Foundation
 import Testing
 @testable import BetterFinder
-import BetterFinderCore
+@testable import BetterFinderCore
 
 @MainActor
 @Suite struct BrowserModelFileOperationTests {
@@ -57,6 +57,86 @@ import BetterFinderCore
 
     private func select(_ names: String..., in model: BrowserModel) {
         model.selection = Set(model.items.filter { names.contains($0.name) }.map(\.url))
+    }
+
+    // MARK: - Names already taken
+
+    private func text(_ url: URL) -> String? {
+        try? String(contentsOf: url, encoding: .utf8)
+    }
+
+    /// Cuts Source/a.txt and pastes it over another a.txt in Target.
+    private func pasteOverAnotherFile() async throws -> BrowserModel {
+        try Data("old".utf8).write(to: target.appending(path: "a.txt"))
+        let from = try await model(at: source)
+        select("a.txt", in: from)
+        from.cutSelection()
+        let model = try await model(at: target)
+        model.paste()
+        try await settled(model)
+        return model
+    }
+
+    @Test func pastingOntoATakenNameAsksFirst() async throws {
+        defer { cleanUp() }
+        let model = try await pasteOverAnotherFile()
+
+        #expect(model.conflictPrompts.first?.queue.current?.kind == .files)
+        #expect(names(in: target) == ["a.txt"])
+        #expect(names(in: source) == ["a.txt", "b.txt"])
+
+        model.cancelConflict()
+        #expect(model.conflictPrompts.isEmpty)
+        #expect(clipboard.contents().isCut)
+        #expect(text(target.appending(path: "a.txt")) == "old")
+    }
+
+    @Test func keepingBothNumbersTheNewItem() async throws {
+        defer { cleanUp() }
+        let model = try await pasteOverAnotherFile()
+
+        model.answerConflict(.keepBoth, applyToAll: false)
+        try await settled(model)
+
+        #expect(model.conflictPrompts.isEmpty)
+        #expect(names(in: target) == ["a (2).txt", "a.txt"])
+        #expect(names(in: source) == ["b.txt"])
+    }
+
+    @Test func skippingEverythingChangesNothing() async throws {
+        defer { cleanUp() }
+        let model = try await pasteOverAnotherFile()
+
+        model.answerConflict(.skip, applyToAll: false)
+        try await settled(model)
+
+        #expect(names(in: target) == ["a.txt"])
+        #expect(names(in: source) == ["a.txt", "b.txt"])
+        #expect(!undoManager.canUndo)
+    }
+
+    @Test func replacingCanBeUndoneFromTheEditMenu() async throws {
+        defer { cleanUp() }
+        try Data("old".utf8).write(to: target.appending(path: "a.txt"))
+        let model = try await model(at: source)
+        let trash = root.appending(path: "Trash")
+        try files.createDirectory(at: trash, withIntermediateDirectories: true)
+        model.executor.trashItem = { url in
+            let destination = trash.appending(path: UUID().uuidString)
+            try FileManager.default.moveItem(at: url, to: destination)
+            return destination
+        }
+        model.trashProbe = { _ in true }
+
+        model.drop([source.appending(path: "a.txt")], into: target, mode: .copy)
+        try await settled(model)
+        model.answerConflict(.replace, applyToAll: false)
+        try await settled(model)
+        #expect(text(target.appending(path: "a.txt")) == "aaa")
+
+        undoManager.undo()
+        try await settled(model)
+        #expect(text(target.appending(path: "a.txt")) == "old")
     }
 
     // MARK: - Drag and drop
@@ -171,8 +251,10 @@ import BetterFinderCore
         #expect(model.selection == [target.appending(path: "a.txt"), target.appending(path: "b.txt")])
         #expect(model.alert == nil)
 
-        // Pasting again keeps both, like Explorer.
+        // Pasting again asks; keeping both numbers the copies.
         model.paste()
+        try await settled(model)
+        model.answerConflict(.keepBoth, applyToAll: true)
         try await settled(model)
         #expect(names(in: target) == ["a (2).txt", "a.txt", "b (2).txt", "b.txt"])
     }

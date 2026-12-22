@@ -4,9 +4,15 @@ import Foundation
 public enum FileOperation: Equatable, Sendable {
     /// Copies items into a folder. Never overwrites: a copy made next to its
     /// original gets a " - Copie" name, any other clash gets a number.
-    case copy(sources: [URL], to: URL)
+    /// A taken name gets a number unless `resolutions` says otherwise.
+    case copy(sources: [URL], to: URL, resolutions: ConflictResolutions = .init())
     /// Moves items into a folder, with the same no-overwrite rule.
-    case move(sources: [URL], to: URL)
+    case move(sources: [URL], to: URL, resolutions: ConflictResolutions = .init())
+    /// Runs operations in order and stops at the first that fails.
+    indirect case sequence([FileOperation])
+    case makeFolder(URL)
+    /// Removes a folder only if nothing is in it.
+    case removeEmptyFolder(URL)
     /// Moves items to exact destinations. Fails rather than overwrite.
     /// This is what undoing a move, a rename or a trip to the Trash uses.
     case moveExact([FileMove])
@@ -46,6 +52,9 @@ public struct FileOperationFailure: Error, Equatable, Sendable {
         case nameTaken
         /// A folder cannot be copied or moved into itself.
         case intoItself
+        /// An item was to be replaced on a volume without a Trash: it was
+        /// left as it was.
+        case replaceNeedsTrash
         /// The volume has no Trash (many network shares): the items can only
         /// be deleted for good.
         case trashUnavailable

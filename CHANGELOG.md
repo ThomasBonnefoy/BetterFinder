@@ -5,6 +5,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 ## [Non publié]
 
 ### Ajouté
+- Copie ou déplacement sur un nom déjà pris : une fenêtre propose « Remplacer » (l'ancien va à la corbeille), « Conserver les deux », « Fusionner » pour les dossiers ou « Ignorer », avec « Appliquer à tous ». Sur un lecteur sans corbeille, le remplacement est annoncé comme définitif. Annuler (`Cmd+Z`) rend ce qui a été remplacé, sauf après un remplacement définitif.
 - Barre latérale : « Ce Mac », « Favoris », « Lecteurs réseau » et « Emplacements » se réorganisent en glissant la ligne ou le titre sur un autre, ou par clic droit (« Monter », « Descendre »).
 - Éjecter les clés USB, disques externes et images disque : bouton ⏏ dans la barre latérale et sur « Ce Mac », et « Éjecter » au clic droit. Les images disque (`.dmg`) ont leur propre icône. Une fenêtre qui montrait le disque revient à « Ce Mac ».
 - Panneau d'informations à droite (`Option+P`, ou le bouton de la barre d'outils) : aperçu, type, taille (calculée pour un dossier sur un disque local), contenu, dates, emplacement et attributs de l'élément sélectionné, ou du dossier affiché ; sur « Ce Mac », du dossier ou du disque sélectionné. Une barre d'outils déjà personnalisée reçoit son bouton une fois. Sa largeur se règle en glissant son bord gauche (double-clic : largeur d'origine) et est retenue.
