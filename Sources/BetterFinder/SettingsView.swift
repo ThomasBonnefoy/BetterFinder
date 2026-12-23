@@ -85,6 +85,7 @@ struct SettingsView: View {
     @State private var finderState = DefaultFileViewer.state
     @State private var finderError: String?
     @State private var choosesServices = false
+    private let dockTrash = DockTrash.shared
 
     var body: some View {
         TabView {
@@ -159,6 +160,18 @@ struct SettingsView: View {
                     }
                 }
             }
+            Section("Corbeille du Dock") {
+                Toggle("Ouvrir la corbeille du Dock dans BetterFinder", isOn: dockTrashToggle)
+                Text("Un clic sur la corbeille du Dock l'ouvre ici tant que BetterFinder est lancé. Le clic droit et les fichiers glissés dessus ne changent pas.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                if dockTrash.status == .needsPermission {
+                    Text("Pour reconnaître ce clic, BetterFinder doit être autorisé dans Réglages Système > Confidentialité et sécurité > Accessibilité.")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                    Button("Ouvrir les Réglages Système…") { dockTrash.openSystemSettings() }
+                }
+            }
             Section("Terminal") {
                 Picker("Ouvrir les dossiers dans", selection: $terminal) {
                     Text(automaticTerminalTitle).tag("")
@@ -174,6 +187,7 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             finderState = DefaultFileViewer.state
+            dockTrash.update()
         }
     }
 }
@@ -200,6 +214,10 @@ extension SettingsView {
                 }
             }
         )
+    }
+
+    private var dockTrashToggle: Binding<Bool> {
+        Binding(get: { dockTrash.status != .off }, set: { dockTrash.isWanted = $0 })
     }
 
     private var finderCaption: String {
