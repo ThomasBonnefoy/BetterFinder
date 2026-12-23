@@ -19,6 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         installOpenHandler()
+        FileServices.register()
     }
 
     private func installOpenHandler() {

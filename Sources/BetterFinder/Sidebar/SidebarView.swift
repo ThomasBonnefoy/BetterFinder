@@ -428,7 +428,11 @@ private struct FavoriteRow: View {
     @State private var height: CGFloat = 24
 
     var body: some View {
-        Label(favorite.name, systemImage: favorite.symbol)
+        Label {
+            Text(verbatim: favorite.name)
+        } icon: {
+            FavoriteIcon(symbol: favorite.symbol)
+        }
             .sidebarRow { model.navigate(to: favorite.url) }
             .tag(SidebarItem.place(favorite.url))
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
@@ -455,6 +459,30 @@ private struct FavoriteRow: View {
     }
 }
 
+/// The icon of a favorite: an SF Symbol, except for Applications, whose
+/// "A" of the Finder is no symbol but a picture that ships with macOS.
+private struct FavoriteIcon: View {
+    let symbol: String
+
+    private static let applications: NSImage? = {
+        let image = NSImage(contentsOfFile: "/System/Library/CoreServices/CoreTypes.bundle"
+            + "/Contents/Resources/SidebarApplicationsFolder.icns")
+        image?.isTemplate = true
+        return image
+    }()
+
+    var body: some View {
+        if symbol == Favorite.applicationsSymbol, let image = Self.applications {
+            Image(nsImage: image)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 16, height: 16)
+        } else {
+            Image(systemName: symbol == Favorite.applicationsSymbol ? "square.grid.2x2" : symbol)
+        }
+    }
+}
+
 /// A shortcut to a folder.
 struct Favorite: Identifiable {
     let url: URL
@@ -463,12 +491,15 @@ struct Favorite: Identifiable {
 
     var id: URL { url }
 
+    /// Stands for the Finder's Applications picture, see `FavoriteIcon`.
+    static let applicationsSymbol = "applications"
+
     /// A favorite for a folder: the standard ones keep their own symbol.
     init(url: URL) {
         let normalized = BrowserModel.normalized(url)
         self.url = normalized
         name = DisplayName.of(normalized)
-        symbol = Self.defaults.first { $0.url == normalized }?.symbol ?? "folder"
+        symbol = (Self.defaults + Self.others).first { $0.url == normalized }?.symbol ?? "folder"
     }
 
     init(url: URL, name: String, symbol: String) {
@@ -482,14 +513,22 @@ struct Favorite: Identifiable {
     static var defaults: [Favorite] {
         let files = FileManager.default
         let home = files.homeDirectoryForCurrentUser
-        let entries: [(URL?, String)] = [
+        return favorites([
             (home, "house"),
             (files.urls(for: .desktopDirectory, in: .userDomainMask).first, "menubar.dock.rectangle"),
             (files.urls(for: .documentDirectory, in: .userDomainMask).first, "doc"),
             (files.urls(for: .downloadsDirectory, in: .userDomainMask).first, "arrow.down.circle"),
-            (files.urls(for: .applicationDirectory, in: .localDomainMask).first, "square.grid.2x2"),
-        ]
-        return entries.compactMap { url, symbol in
+            (files.urls(for: .applicationDirectory, in: .localDomainMask).first, applicationsSymbol),
+        ])
+    }
+
+    /// Folders with their own symbol that are not favorites of a fresh install.
+    private static var others: [Favorite] {
+        favorites([(FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask).first, "photo")])
+    }
+
+    private static func favorites(_ entries: [(URL?, String)]) -> [Favorite] {
+        entries.compactMap { url, symbol in
             guard let url else { return nil }
             let normalized = BrowserModel.normalized(url)
             return Favorite(url: normalized, name: DisplayName.of(normalized), symbol: symbol)

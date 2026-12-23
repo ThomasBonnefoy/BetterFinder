@@ -231,7 +231,6 @@ struct ComputerView: View {
         }
         Divider()
         Button("Copier le chemin d'accès") { model.clipboard.copyText(url.path) }
-        Button("Afficher dans le Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
     }
 
     @ViewBuilder

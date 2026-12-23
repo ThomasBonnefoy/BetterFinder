@@ -43,7 +43,7 @@ struct FileIconsView: NSViewRepresentable {
 
 /// Collection view that lets its coordinator handle keys first, and answers
 /// the Edit menu for the selected files, like the details list.
-final class FileCollectionView: NSCollectionView, NSUserInterfaceValidations, @preconcurrency QLPreviewPanelDataSource, @preconcurrency QLPreviewPanelDelegate {
+final class FileCollectionView: NSCollectionView, NSUserInterfaceValidations, @preconcurrency QLPreviewPanelDataSource, @preconcurrency QLPreviewPanelDelegate, @preconcurrency NSServicesMenuRequestor {
     weak var coordinator: FileIconsCoordinator?
 
     /// See `FileTable`: with "responsive scrolling", the window would not see
@@ -70,6 +70,24 @@ final class FileCollectionView: NSCollectionView, NSUserInterfaceValidations, @p
             deselectAll(nil)
             coordinator?.selectionChangedByUser()
         }
+    }
+
+    // MARK: Services
+
+    override func validRequestor(
+        forSendType sendType: NSPasteboard.PasteboardType?,
+        returnType: NSPasteboard.PasteboardType?
+    ) -> Any? {
+        if FileServices.accepts(send: sendType, return: returnType, selection: serviceSelection) { return self }
+        return super.validRequestor(forSendType: sendType, returnType: returnType)
+    }
+
+    func writeSelection(to pboard: NSPasteboard, types: [NSPasteboard.PasteboardType]) -> Bool {
+        FileServices.write(serviceSelection, to: pboard)
+    }
+
+    private var serviceSelection: [URL] {
+        coordinator?.model.selectedItems.map(\.url) ?? []
     }
 
     @objc func copy(_ sender: Any?) { coordinator?.model.copySelection() }

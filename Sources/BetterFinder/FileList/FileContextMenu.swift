@@ -86,9 +86,21 @@ final class FileContextMenu: NSObject, NSMenuDelegate {
         if model.isSearching {
             menu.addItem(item("Ouvrir l'emplacement du dossier", #selector(menuShowInFolder), enabled: selectionCount == 1))
         }
-        menu.addItem(item("Afficher dans le Finder", #selector(menuReveal)))
+        addPinnedServices(to: menu)
         menu.addItem(.separator())
         menu.addItem(item("Propriétés", #selector(menuProperties)))
+    }
+
+    /// The services the user chose to have right in the menu.
+    private func addPinnedServices(to menu: NSMenu) {
+        let services = ServicePinStore.shared.pinned(for: model.selectedItems.map(\.url))
+        guard !services.isEmpty else { return }
+        menu.addItem(.separator())
+        for service in services {
+            let entry = item(service.title, #selector(menuService(_:)))
+            entry.representedObject = service.menuName
+            menu.addItem(entry)
+        }
     }
 
     private func buildFolderMenu(_ menu: NSMenu) {
@@ -99,7 +111,6 @@ final class FileContextMenu: NSObject, NSMenuDelegate {
                 menu.addItem(.separator())
             }
             menu.addItem(item("Actualiser", #selector(menuReload)))
-            menu.addItem(item("Afficher dans le Finder", #selector(menuReveal)))
             return
         }
         let new = NSMenuItem(title: "Nouveau", action: nil, keyEquivalent: "")
@@ -117,7 +128,6 @@ final class FileContextMenu: NSObject, NSMenuDelegate {
             menu.addItem(openWithItem(forCurrentFolder: true))
         }
         menu.addItem(item("Ouvrir dans le terminal", #selector(menuOpenFolderInTerminal), enabled: model.terminalFolderHere != nil))
-        menu.addItem(item("Afficher dans le Finder", #selector(menuReveal)))
         menu.addItem(.separator())
         menu.addItem(item("Propriétés", #selector(menuProperties)))
     }
@@ -169,6 +179,10 @@ final class FileContextMenu: NSObject, NSMenuDelegate {
     }
 
     @objc private func menuOpen() { model.openSelection() }
+    @objc private func menuService(_ sender: NSMenuItem) {
+        guard let name = sender.representedObject as? String else { return }
+        ServicePinStore.shared.perform(name, on: model.selectedItems.map(\.url))
+    }
     @objc private func menuOpenWith(_ sender: NSMenuItem) {
         guard let app = sender.representedObject as? URL else { return }
         model.openSelection(with: app)
@@ -194,7 +208,6 @@ final class FileContextMenu: NSObject, NSMenuDelegate {
     @objc private func menuCopyPath() { model.copyPathOfSelection() }
     @objc private func menuShowInFolder() { model.showSelectionInItsFolder() }
     @objc private func menuAddFavorite() { model.addSelectionToFavorites() }
-    @objc private func menuReveal() { model.revealSelectionInFinder() }
     @objc private func menuNewFolder() { model.newFolder() }
     @objc private func menuNewTextFile() { model.newTextFile() }
     @objc private func menuReload() { model.reload() }
