@@ -119,7 +119,7 @@ final class DockClicks {
         let wasActive = NSApp.isActive
         NSApp.setActivationPolicy(policy)
         // macOS puts the app in the background when it loses its icon.
-        if wasActive { DispatchQueue.main.async { NSApp.activate() } }
+        if wasActive { DispatchQueue.main.async { AppPresence.bringToFront() } }
     }
 
     private static func perform(_ action: DockClickTap.Action) {
@@ -133,9 +133,7 @@ final class DockClicks {
 
     private static func open(_ item: DockItem) {
         switch item {
-        // As a click on BetterFinder's own icon: its windows come forward, or
-        // a new one opens when there is none.
-        case .finder: comeToFront()
+        case .finder: AppPresence.reopen()
         case .trash: openTrash()
         }
     }
@@ -151,15 +149,6 @@ final class DockClicks {
             // not let its content be read.
             ExternalOpen.receive([OpenRequest(folder: trash)])
         }
-        comeToFront()
-    }
-
-    /// macOS ignores `NSApp.activate()` from an app in the background that the
-    /// user did not click, and here the click never reached anyone. Opening the
-    /// app that is already running does bring it forward.
-    static func comeToFront() {
-        let configuration = NSWorkspace.OpenConfiguration()
-        configuration.activates = true
-        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration)
+        AppPresence.bringToFront()
     }
 }

@@ -64,20 +64,24 @@ enum ExternalOpen {
     static func receive(_ requests: [OpenRequest]) {
         guard !requests.isEmpty else { return }
         if let handler, handler(requests) {
-            NSApp.activate()
+            comeForward()
             return
         }
         pending.append(contentsOf: requests)
-        NSApp.activate()
+        comeForward()
         // If the app is running with no window (it was launched by the request,
         // or its windows were closed), ask for one; it takes the requests when
         // it opens.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
             guard !pending.isEmpty, NSApp.windows.allSatisfy({ !$0.isVisible }) else { return }
-            // Opening the running app again makes it "reopen": SwiftUI then
-            // opens a window when there is none.
-            NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: NSWorkspace.OpenConfiguration())
+            AppPresence.reopen()
         }
+    }
+
+    /// The app that asks lets BetterFinder come forward by itself, but only
+    /// when it has an icon in the Dock.
+    private static func comeForward() {
+        if NSApp.activationPolicy() == .regular { NSApp.activate() } else { AppPresence.bringToFront() }
     }
 
     /// The requests that were waiting, handed over once.

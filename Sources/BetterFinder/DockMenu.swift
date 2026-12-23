@@ -42,7 +42,7 @@ enum DockMenu {
         for window in windows {
             let item = ActionItem(window.title) {
                 window.makeKeyAndOrderFront(nil)
-                DockClicks.comeToFront()
+                AppPresence.bringToFront()
             }
             if window === NSApp.mainWindow {
                 item.state = .on
@@ -55,9 +55,8 @@ enum DockMenu {
         if !windows.isEmpty { menu.addItem(.separator()) }
 
         menu.addItem(ActionItem("Nouvelle fenêtre") {
-            // With no window, coming to the front opens one.
-            if !windows.isEmpty { pressMenuBarItem(key: "n") }
-            DockClicks.comeToFront()
+            AppPresence.pressMenuBarItem(key: "n")
+            AppPresence.bringToFront()
         })
         menu.addItem(.separator())
 
@@ -68,8 +67,8 @@ enum DockMenu {
         menu.addItem(.separator())
 
         menu.addItem(ActionItem("Réglages…") {
-            pressMenuBarItem(key: ",")
-            NSApp.activate()
+            AppPresence.pressMenuBarItem(key: ",")
+            AppPresence.bringToFront()
         })
         menu.addItem(ActionItem("Ouvrir le Finder") {
             guard let finder = NSWorkspace.shared.urlForApplication(withBundleIdentifier: FinderReplacement.finderBundleID)
@@ -84,22 +83,7 @@ enum DockMenu {
         ActionItem(title) {
             // Built by hand, as for the Trash: a drive may not answer now.
             ExternalOpen.receive([OpenRequest(folder: url)])
-            DockClicks.comeToFront()
-        }
-    }
-
-    /// Does what the item of the menu bar with the shortcut Command-`key`
-    /// does. SwiftUI makes these items and offers no other way to them; they
-    /// exist even while the menu bar is not shown.
-    private static func pressMenuBarItem(key: String) {
-        for menu in NSApp.mainMenu?.items.compactMap(\.submenu) ?? [] {
-            menu.update()
-            if let index = menu.items.firstIndex(where: {
-                $0.keyEquivalent == key && $0.keyEquivalentModifierMask == .command
-            }) {
-                menu.performActionForItem(at: index)
-                return
-            }
+            AppPresence.bringToFront()
         }
     }
 }
