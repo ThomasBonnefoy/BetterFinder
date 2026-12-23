@@ -70,9 +70,26 @@ final class DockTrash {
         _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
     }
 
-    /// Built by hand: the Trash is a place to show even when macOS does not
-    /// let its content be read.
+    /// Goes back to the Trash when a window or a tab shows it already, rather
+    /// than adding a tab at each click.
     private static func open() {
-        ExternalOpen.receive([OpenRequest(folder: TrashFolder.url)])
+        let trash = BrowserModel.normalized(TrashFolder.url)
+        if let window = TabSpringLoading.window(showing: .folder(trash)) {
+            window.makeKeyAndOrderFront(nil)
+        } else {
+            // Built by hand: the Trash is a place to show even when macOS does
+            // not let its content be read.
+            ExternalOpen.receive([OpenRequest(folder: trash)])
+        }
+        comeToFront()
+    }
+
+    /// macOS ignores `NSApp.activate()` from an app in the background that the
+    /// user did not click, and here the click never reached anyone. Opening the
+    /// app that is already running does bring it forward.
+    private static func comeToFront() {
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = true
+        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration)
     }
 }
