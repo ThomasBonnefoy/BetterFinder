@@ -85,7 +85,7 @@ struct SettingsView: View {
     @State private var finderState = DefaultFileViewer.state
     @State private var finderError: String?
     @State private var choosesServices = false
-    private let dockTrash = DockTrash.shared
+    private let dockClicks = DockClicks.shared
 
     var body: some View {
         TabView {
@@ -160,16 +160,19 @@ struct SettingsView: View {
                     }
                 }
             }
-            Section("Corbeille du Dock") {
-                Toggle("Ouvrir la corbeille du Dock dans BetterFinder", isOn: dockTrashToggle)
-                Text("Un clic sur la corbeille du Dock l'ouvre ici tant que BetterFinder est lancé. Le clic droit et les fichiers glissés dessus ne changent pas.")
+            Section("Dock") {
+                Toggle("Ouvrir BetterFinder en cliquant sur le Finder", isOn: dockToggle(.finder))
+                Toggle("N'avoir que cette icône dans le Dock", isOn: singleIconToggle)
+                    .disabled(!dockClicks.wanted.contains(.finder))
+                Toggle("Ouvrir la corbeille dans BetterFinder", isOn: dockToggle(.trash))
+                Text(dockCaption)
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                if dockTrash.status == .needsPermission {
-                    Text("Pour reconnaître ce clic, BetterFinder doit être autorisé dans Réglages Système > Confidentialité et sécurité > Accessibilité.")
+                if dockClicks.status == .needsPermission {
+                    Text("Pour reconnaître ces clics, BetterFinder doit être autorisé dans Réglages Système > Confidentialité et sécurité > Accessibilité.")
                         .font(.caption)
                         .foregroundStyle(.orange)
-                    Button("Ouvrir les Réglages Système…") { dockTrash.openSystemSettings() }
+                    Button("Ouvrir les Réglages Système…") { dockClicks.openSystemSettings() }
                 }
             }
             Section("Terminal") {
@@ -187,7 +190,7 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             finderState = DefaultFileViewer.state
-            dockTrash.update()
+            dockClicks.update()
         }
     }
 }
@@ -216,8 +219,23 @@ extension SettingsView {
         )
     }
 
-    private var dockTrashToggle: Binding<Bool> {
-        Binding(get: { dockTrash.status != .off }, set: { dockTrash.isWanted = $0 })
+    private func dockToggle(_ item: DockItem) -> Binding<Bool> {
+        Binding(get: { dockClicks.wanted.contains(item) }, set: { dockClicks.setWanted($0, for: item) })
+    }
+
+    private var singleIconToggle: Binding<Bool> {
+        Binding(
+            get: { dockClicks.wantsSingleIcon && dockClicks.wanted.contains(.finder) },
+            set: { dockClicks.setWantsSingleIcon($0) }
+        )
+    }
+
+    private var dockCaption: String {
+        let base = "Ces clics dans le Dock ouvrent BetterFinder tant qu'il est lancé."
+        guard dockClicks.wantsSingleIcon, dockClicks.wanted.contains(.finder) else {
+            return base + " Le clic droit et les fichiers glissés dessus ne changent pas : les fenêtres du Finder restent accessibles par un clic droit sur son icône."
+        }
+        return base + " Un clic droit sur le Finder montre les fenêtres et les favoris de BetterFinder. Sans icône à lui, BetterFinder n'a plus de barre de menus en haut de l'écran ni de place dans Cmd+Tab ; les raccourcis clavier restent. Cmd+Q ferme ses fenêtres sans le quitter : pour cela, passez par ce menu. S'il est épinglé dans le Dock, retirez-le en faisant glisser son icône hors du Dock."
     }
 
     private var finderCaption: String {
