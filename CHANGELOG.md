@@ -4,6 +4,9 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 
 ## [Non publié]
 
+### Ajouté
+- Barre latérale : un favori dont le dossier a un symbole ou un emoji (« Personnaliser le dossier » du Finder) l'affiche à la place de son icône.
+
 ## [0.33.0] - 2026-12-23
 
 ### Ajouté
