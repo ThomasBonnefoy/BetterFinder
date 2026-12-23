@@ -1353,13 +1353,15 @@ final class BrowserModel {
             watchGit(nil)
             return
         }
+        watchGit(GitReader.root(containing: folder))
         pendingGitReads += 1
         Task {
             defer { pendingGitReads -= 1 }
+            // Watch, then read: a branch switched in between would be missed.
+            await gitWatcher.waitUntilWatching()
             let info = await GitReader.read(folder)
             guard generation == gitGeneration else { return }
             if info != gitInfo { gitInfo = info }
-            watchGit(info?.root)
         }
     }
 

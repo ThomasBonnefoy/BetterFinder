@@ -89,6 +89,20 @@ private struct ShareMounter: DriveMounting {
         Issue.record("The model did not settle")
     }
 
+    /// Waits until the window has gone from the drive's page to its content.
+    /// `settled` alone cannot tell: until the drive's server has been checked
+    /// again, nothing says yet that a connection is on its way.
+    private func showsTheShare(_ model: BrowserModel) async throws {
+        for _ in 0..<500 {
+            if model.location == .folder(share.folder) {
+                try await settled(model)
+                return
+            }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        Issue.record("The drive's content never came")
+    }
+
     private func startedModel() async throws -> BrowserModel {
         let model = BrowserModel(start: root)
         model.attach(monitor)
@@ -119,7 +133,7 @@ private struct ShareMounter: DriveMounting {
         share.isReachable = true
 
         model.openDrive(drive.id)
-        try await settled(model)
+        try await showsTheShare(model)
 
         #expect(model.location == .folder(share.folder))
         #expect(model.displayedDriveID == nil)
@@ -143,7 +157,7 @@ private struct ShareMounter: DriveMounting {
         await monitor.refresh()
         await monitor.connect(drive.id)
         model.driveStatusesChanged()
-        try await settled(model)
+        try await showsTheShare(model)
 
         #expect(model.location == .folder(share.folder))
         #expect(model.items.map(\.name) == ["Projets", "rapport.txt"])
@@ -154,7 +168,7 @@ private struct ShareMounter: DriveMounting {
         let model = try await startedModel()
         share.isReachable = true
         model.openDrive(drive.id)
-        try await settled(model)
+        try await showsTheShare(model)
         let projets = share.folder.appending(path: "Projets")
         model.navigate(to: projets)
         try await settled(model)

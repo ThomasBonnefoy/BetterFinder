@@ -39,6 +39,7 @@ import BetterFinderCore
     private func model(at start: URL) async throws -> BrowserModel {
         let model = BrowserModel(start: start, clipboard: clipboard, trash: fakeTrash)
         model.undoManager = undoManager
+        model.executor = .trashing(into: fakeTrash)
         model.start()
         for _ in 0..<500 {
             if model.state != .loading, model.pendingLoads == 0 { return model }
@@ -138,8 +139,9 @@ import BetterFinderCore
         #expect(model.drop([a], into: fakeTrash, mode: .move))
         try await waitFor { !files.fileExists(atPath: a.path) }
         #expect(!files.fileExists(atPath: a.path))
-        // The Trash is the real one here (the fake one is not on the Trash
-        // volume's rules): put the file back with Undo.
+        let trashed = try files.contentsOfDirectory(atPath: fakeTrash.path)
+        #expect(trashed.contains { $0.hasSuffix("-a.txt") })
+
         undoManager.undo()
         try await waitFor { files.fileExists(atPath: a.path) }
         #expect(files.fileExists(atPath: a.path))
