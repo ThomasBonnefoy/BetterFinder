@@ -431,7 +431,7 @@ private struct FavoriteRow: View {
         Label {
             Text(verbatim: favorite.name)
         } icon: {
-            FavoriteIcon(symbol: favorite.symbol)
+            FavoriteIcon(symbol: favorite.symbol, custom: FolderCustomIcon.of(favorite.url))
         }
             .sidebarRow { model.navigate(to: favorite.url) }
             .tag(SidebarItem.place(favorite.url))
@@ -459,10 +459,12 @@ private struct FavoriteRow: View {
     }
 }
 
-/// The icon of a favorite: an SF Symbol, except for Applications, whose
-/// "A" of the Finder is no symbol but a picture that ships with macOS.
+/// The icon of a favorite: the symbol or emoji put on the folder if it has
+/// one, else an SF Symbol, except for Applications, whose "A" of the Finder
+/// is no symbol but a picture that ships with macOS.
 private struct FavoriteIcon: View {
     let symbol: String
+    let custom: FolderCustomIcon?
 
     private static let applications: NSImage? = {
         let image = NSImage(contentsOfFile: "/System/Library/CoreServices/CoreTypes.bundle"
@@ -472,7 +474,12 @@ private struct FavoriteIcon: View {
     }()
 
     var body: some View {
-        if symbol == Favorite.applicationsSymbol, let image = Self.applications {
+        if case .emoji(let emoji) = custom {
+            Text(verbatim: emoji)
+        } else if case .symbol(let name) = custom,
+            NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil {
+            Image(systemName: name)
+        } else if symbol == Favorite.applicationsSymbol, let image = Self.applications {
             Image(nsImage: image)
                 .resizable()
                 .scaledToFit()
