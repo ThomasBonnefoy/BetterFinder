@@ -66,6 +66,10 @@ struct BrowserWindow: View {
                 WindowTabs.request(location, selecting: item, in: window)
                 openWindow(id: WindowTabs.sceneID)
             }
+            model.windowOpener = { location, item in
+                WindowTabs.request(location, selecting: item, in: nil)
+                openWindow(id: WindowTabs.sceneID)
+            }
             let tabLocation = WindowTabs.takeLocation()
             let tabItem = WindowTabs.takeItem()
             switch tabLocation {
@@ -83,9 +87,9 @@ struct BrowserWindow: View {
                 } else {
                     model.start(onComputer: LaunchOptions.startsOnComputer)
                 }
-                for request in asked {
-                    model.openInNewTab(request.folder, selecting: request.item)
-                }
+                // This window is taken: the others go beside it.
+                let target = ExternalOpenTarget.current
+                model.show(Array(asked), in: target == .currentTab ? .newTab : target)
             }
             registerExternalOpen()
             if let address = LaunchOptions.takeShareAddress() {
@@ -177,19 +181,16 @@ struct BrowserWindow: View {
 }
 
 extension BrowserWindow {
-    /// Makes this window the one that shows what other apps ask for: it
-    /// navigates when it is still on its first page, and opens tabs otherwise.
+    /// Makes this window the one that shows what other apps ask for, in itself,
+    /// in tabs or in new windows (see `ExternalOpenTarget`).
     fileprivate func registerExternalOpen() {
         ExternalOpen.register { [weak model, weak window] requests in
             guard let model else { return false }
-            var rest = requests[...]
-            if model.isUntouched, let first = rest.popFirst() {
-                model.show(first)
-            }
-            for request in rest {
-                model.openInNewTab(request.folder, selecting: request.item)
-            }
-            window?.makeKeyAndOrderFront(nil)
+            let target = ExternalOpenTarget.current
+            // Before the tabs open: bringing this window forward afterwards
+            // would put its own tab back in front of the new ones.
+            if target != .newWindow { window?.makeKeyAndOrderFront(nil) }
+            model.show(requests, in: target)
             return true
         }
     }

@@ -3,9 +3,10 @@ import Foundation
 /// Whether BetterFinder stands in for the Finder when something asks to show
 /// a folder.
 ///
-/// Two settings of macOS decide it, and both must name BetterFinder:
+/// Two settings of macOS decide it:
 /// - the default app for folders (`public.folder`): what `open <folder>` and a
-///   double-click on a folder in other apps use;
+///   double-click on a folder in other apps use. macOS 27 refuses to change it,
+///   for any app, so it may stay with the Finder;
 /// - `NSFileViewer`, the global preference "Show in Finder" reads.
 ///
 /// The Finder itself (desktop, Dock, trash, mounting, open and save panels)
@@ -20,8 +21,12 @@ public struct FinderReplacement: Equatable, Sendable {
         case on
         /// Neither does.
         case off
-        /// Only one does (something else changed the other).
-        case partial
+        /// "Show in Finder" goes to BetterFinder, folders still open in the
+        /// Finder: all that macOS 27 allows.
+        case revealOnly
+        /// Folders open in BetterFinder, "Show in Finder" does not (something
+        /// else changed it).
+        case foldersOnly
     }
 
     public let ownBundleID: String
@@ -38,7 +43,8 @@ public struct FinderReplacement: Equatable, Sendable {
         switch (handles, views) {
         case (true, true): return .on
         case (false, false): return .off
-        default: return .partial
+        case (false, true): return .revealOnly
+        case (true, false): return .foldersOnly
         }
     }
 

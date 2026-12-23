@@ -33,7 +33,7 @@ L'idée de départ : garder les **lecteurs réseau toujours visibles dans la bar
 - Compresser en zip, sans le dossier `__MACOSX` des archives du Finder
 - Propriétés (`Cmd+I`) avec la taille réelle d'un dossier, calculée en tâche de fond
 - Extensions de nom de fichier affichables ou masquables (menu Présentation)
-- **À la place du Finder pour les dossiers** : `open <dossier>`, un dossier glissé sur l'icône du Dock et « Ouvrir avec » ouvrent BetterFinder ; un réglage (Réglages > Intégration) en fait l'app par défaut des dossiers et de « Afficher dans le Finder ». Le Finder reste lancé pour le Bureau, le Dock, la corbeille et les boîtes Ouvrir et Enregistrer
+- **À la place du Finder pour les dossiers** : un dossier glissé sur l'icône du Dock et « Ouvrir avec » ouvrent BetterFinder ; un réglage (Réglages > Intégration) lui envoie aussi « Afficher dans le Finder » et, si macOS le permet (macOS 27 le refuse), le double-clic sur un dossier et `open <dossier>`. Un autre choisit où cela s'affiche : onglet affiché, nouvel onglet ou nouvelle fenêtre. Le Finder reste lancé pour le Bureau, le Dock, la corbeille et les boîtes Ouvrir et Enregistrer
 - Réglages (`Cmd+,`) : page d'ouverture, présentation, fichiers masqués, extensions, barre d'outils, infos Git, terminal, Finder
 
 La suite est décrite dans le [journal des modifications](CHANGELOG.md).
