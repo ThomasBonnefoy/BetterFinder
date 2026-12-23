@@ -4,13 +4,14 @@ import Testing
 
 @Suite struct FileOperationExecutorTests {
     private let files = FileManager.default
-    private let executor = FileOperationExecutor()
+    private let executor: FileOperationExecutor
     private let root: URL
 
     /// root/Source/{a.txt, b.txt, Dir/inner.txt}, root/Target/
     init() throws {
         root = files.temporaryDirectory
             .appending(path: "BetterFinderOpsTests-\(UUID().uuidString)", directoryHint: .isDirectory)
+        executor = .trashing(into: root.appending(path: ".Trash"))
         try files.createDirectory(at: root.appending(path: "Source/Dir"), withIntermediateDirectories: true)
         try files.createDirectory(at: root.appending(path: "Target"), withIntermediateDirectories: true)
         try Data("aaa".utf8).write(to: root.appending(path: "Source/a.txt"))
@@ -33,7 +34,7 @@ import Testing
 
     /// Acts as if the two folders were on different volumes.
     private var acrossVolumes: FileOperationExecutor {
-        var executor = FileOperationExecutor()
+        var executor = executor
         executor.isSameVolume = { _, _ in false }
         return executor
     }
@@ -308,13 +309,14 @@ import Testing
 
 @Suite struct CompressTests {
     private let files = FileManager.default
-    private let executor = FileOperationExecutor()
+    private let executor: FileOperationExecutor
     private let root: URL
 
     /// root/{a.txt, b.txt, Dir/inner.txt}
     init() throws {
         root = files.temporaryDirectory
             .appending(path: "BetterFinderZipTests-\(UUID().uuidString)", directoryHint: .isDirectory)
+        executor = .trashing(into: root.appending(path: ".Trash"))
         try files.createDirectory(at: root.appending(path: "Dir"), withIntermediateDirectories: true)
         try Data("aaa".utf8).write(to: root.appending(path: "a.txt"))
         try Data("bbb".utf8).write(to: root.appending(path: "b.txt"))

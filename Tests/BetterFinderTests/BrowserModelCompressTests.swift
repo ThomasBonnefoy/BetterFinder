@@ -29,6 +29,7 @@ import BetterFinderCore
     private func loadedModel() async throws -> BrowserModel {
         let model = BrowserModel(start: root, clipboard: FileClipboard(pasteboard: NSPasteboard(name: .init("bf-tests-\(UUID().uuidString)"))))
         model.undoManager = UndoManager()
+        model.executor = .trashing(into: root.appending(path: ".Trash"))
         model.start()
         try await settled(model)
         return model
