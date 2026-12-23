@@ -13,6 +13,13 @@ import Testing
         #expect(layout.items == ["back", "trash"])
     }
 
+    @Test func neighboursShareACapsuleExceptTheViewModeAndSpaces() {
+        #expect(ToolbarLayout.sharesCapsule("back", "address"))
+        #expect(!ToolbarLayout.sharesCapsule("up", "viewMode"))
+        #expect(!ToolbarLayout.sharesCapsule("viewMode", "reload"))
+        #expect(!ToolbarLayout.sharesCapsule("back", "space.fixed.1"))
+    }
+
     @Test func everyStandardItemIsKnown() {
         #expect(ToolbarLayout.standardItems.allSatisfy(ToolbarLayout.known.contains))
         #expect(Set(ToolbarLayout.known).count == ToolbarLayout.known.count)

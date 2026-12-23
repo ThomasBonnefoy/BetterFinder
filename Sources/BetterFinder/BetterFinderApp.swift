@@ -23,5 +23,7 @@ struct BetterFinderApp: App {
         Settings {
             SettingsView()
         }
+        .defaultSize(width: 720, height: 540)
+        .windowResizability(.contentMinSize)
     }
 }

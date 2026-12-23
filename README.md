@@ -24,7 +24,7 @@ L'idée de départ : garder les **lecteurs réseau toujours visibles dans la bar
 - Barre d'adresse : fil d'Ariane cliquable, ou chemin à saisir (`Cmd+L`)
 - Précédent, suivant, dossier parent, et balayage à deux doigts vers la droite ou la gauche sur le pavé tactile, n'importe où dans la fenêtre : les fichiers suivent les doigts, comme dans Safari et Chrome
 - Raccourcis de l'Explorateur Windows adaptés au Mac
-- **Barre d'outils personnalisable** : menu Présentation > « Personnaliser la barre d'outils… » ou clic droit sur un bouton, pour choisir ses boutons et leur ordre ; un bouton « Nouveau fichier » crée un document texte en un clic
+- **Barre d'outils personnalisable** : menu Présentation > « Personnaliser la barre d'outils… », Réglages > Barre d'outils ou clic droit sur un bouton, pour choisir ses boutons et leur ordre ; un bouton « Nouveau fichier » crée un document texte en un clic
 - Panneau d'informations (`Option+P`) : aperçu Quick Look et détails de l'élément sélectionné ou du dossier affiché
 - Clés USB, disques externes et images disque : éjection depuis la barre latérale ou « Ce Mac »
 - Sections de la barre latérale réorganisables (glisser un titre, ou clic droit)
@@ -33,8 +33,8 @@ L'idée de départ : garder les **lecteurs réseau toujours visibles dans la bar
 - Compresser en zip, sans le dossier `__MACOSX` des archives du Finder
 - Propriétés (`Cmd+I`) avec la taille réelle d'un dossier, calculée en tâche de fond
 - Extensions de nom de fichier affichables ou masquables (menu Présentation)
-- **À la place du Finder pour les dossiers** : `open <dossier>`, un dossier glissé sur l'icône du Dock et « Ouvrir avec » ouvrent BetterFinder ; un réglage (Réglages > Finder) en fait l'app par défaut des dossiers et de « Afficher dans le Finder ». Le Finder reste lancé pour le Bureau, le Dock, la corbeille et les boîtes Ouvrir et Enregistrer
-- Réglages (`Cmd+,`) : page d'ouverture, présentation, fichiers masqués, extensions, infos Git, terminal, Finder
+- **À la place du Finder pour les dossiers** : `open <dossier>`, un dossier glissé sur l'icône du Dock et « Ouvrir avec » ouvrent BetterFinder ; un réglage (Réglages > Intégration) en fait l'app par défaut des dossiers et de « Afficher dans le Finder ». Le Finder reste lancé pour le Bureau, le Dock, la corbeille et les boîtes Ouvrir et Enregistrer
+- Réglages (`Cmd+,`) : page d'ouverture, présentation, fichiers masqués, extensions, barre d'outils, infos Git, terminal, Finder
 
 La suite est décrite dans le [journal des modifications](CHANGELOG.md).
 
