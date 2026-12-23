@@ -22,8 +22,15 @@ final class DockClicks {
     @ObservationIgnored private var tap: DockClickTap?
     /// What `tap` was made for.
     @ObservationIgnored private var watched: Set<DockItem> = []
+    @ObservationIgnored private var menus: Set<DockItem> = []
+
+    /// Asked for: the Finder's icon is the only one, and BetterFinder has none
+    /// of its own. macOS always keeps the Finder's in the Dock.
+    private(set) var wantsSingleIcon: Bool
+    private static let singleIconKey = "HidesOwnDockIcon"
 
     private init() {
+        wantsSingleIcon = UserDefaults.standard.bool(forKey: Self.singleIconKey)
         wanted = Set(DockItem.allCases.filter { UserDefaults.standard.bool(forKey: Self.defaultsKey(for: $0)) })
     }
 
@@ -41,6 +48,12 @@ final class DockClicks {
         if isWanted, status == .needsPermission { askPermission() }
     }
 
+    func setWantsSingleIcon(_ isWanted: Bool) {
+        UserDefaults.standard.set(isWanted, forKey: Self.singleIconKey)
+        wantsSingleIcon = isWanted
+        update()
+    }
+
     /// Follows the settings, and the permission when it is given or taken back.
     func start() {
         update()
@@ -53,8 +66,12 @@ final class DockClicks {
     }
 
     func update() {
+        // Last: BetterFinder only gives up its own icon once the Finder's
+        // answers for it, and takes it back as soon as it does not.
+        defer { showOwnIcon(!(wantsSingleIcon && wanted.contains(.finder) && status == .on)) }
         let isAllowed = !wanted.isEmpty && AXIsProcessTrusted()
-        if !isAllowed || watched != wanted {
+        let wantedMenus: Set<DockItem> = wantsSingleIcon && wanted.contains(.finder) ? [.finder] : []
+        if !isAllowed || watched != wanted || menus != wantedMenus {
             tap?.stop()
             tap = nil
         }
@@ -63,12 +80,18 @@ final class DockClicks {
             return
         }
         if tap == nil {
-            let new = DockClickTap(watching: wanted) { item in
-                DispatchQueue.main.async { DockClicks.open(item) }
+            let new = DockClickTap(watching: wanted, menus: wantedMenus) { action in
+                // Not the main queue: it would be stuck for as long as the
+                // menu is open. The common modes include an open menu.
+                CFRunLoopPerformBlock(CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue) {
+                    MainActor.assumeIsolated { DockClicks.perform(action) }
+                }
+                CFRunLoopWakeUp(CFRunLoopGetMain())
             }
             if new.start() {
                 tap = new
                 watched = wanted
+                menus = wantedMenus
             }
         }
         status = tap == nil ? .needsPermission : .on
@@ -86,6 +109,26 @@ final class DockClicks {
         // The value of `kAXTrustedCheckOptionPrompt`, a global variable Swift
         // does not let be read safely.
         _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
+    }
+
+    /// Without an icon, an app has no menu bar either, nor a place in the
+    /// app switcher (Command-Tab): macOS ties the three together.
+    private func showOwnIcon(_ isShown: Bool) {
+        let policy: NSApplication.ActivationPolicy = isShown ? .regular : .accessory
+        guard NSApp.activationPolicy() != policy else { return }
+        let wasActive = NSApp.isActive
+        NSApp.setActivationPolicy(policy)
+        // macOS puts the app in the background when it loses its icon.
+        if wasActive { DispatchQueue.main.async { NSApp.activate() } }
+    }
+
+    private static func perform(_ action: DockClickTap.Action) {
+        // A click on the icon closes the menu it had opened, like in the Dock.
+        let hadMenu = DockMenu.close()
+        switch action {
+        case .open(let item): open(item)
+        case .showMenu(_, let point): if !hadMenu { DockMenu.show(at: point) }
+        }
     }
 
     private static func open(_ item: DockItem) {
@@ -114,7 +157,7 @@ final class DockClicks {
     /// macOS ignores `NSApp.activate()` from an app in the background that the
     /// user did not click, and here the click never reached anyone. Opening the
     /// app that is already running does bring it forward.
-    private static func comeToFront() {
+    static func comeToFront() {
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.activates = true
         NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration)

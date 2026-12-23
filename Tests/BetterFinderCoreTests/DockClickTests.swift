@@ -63,6 +63,44 @@ import Testing
         #expect(click.mouseUp { .trash } == .pass)
     }
 
+    @Test func aRightClickShowsTheMenuAtThePress() {
+        var click = DockClick(watching: both, menus: [.finder])
+        #expect(click.menuDown(.right) { .finder } == .swallowAndShowMenu(.finder))
+        #expect(click.menuUp(.right) == .swallow)
+        #expect(click.menuUp(.right) == .pass)
+    }
+
+    /// Control and a click: the release comes from the left button.
+    @Test func theReleaseGoesWithItsButton() {
+        var click = DockClick(watching: both, menus: [.finder])
+        _ = click.menuDown(.left) { .finder }
+        #expect(click.menuUp(.right) == .pass)
+        #expect(click.menuUp(.left) == .swallow)
+        #expect(click.mouseUp { .finder } == .pass)
+    }
+
+    @Test func aMenuThatIsNotReplacedStaysWithTheDock() {
+        var click = DockClick(watching: both, menus: [.finder])
+        #expect(click.menuDown(.right) { .trash } == .pass)
+        #expect(click.menuDown(.right) { nil } == .pass)
+        #expect(click.menuUp(.right) == .pass)
+        click = DockClick(watching: both)
+        #expect(click.menuDown(.right) { .finder } == .pass)
+    }
+
+    @Test func theMenuSitsBesideTheIcon() {
+        let screen = CGRect(x: 0, y: 0, width: 1000, height: 800)
+        let size = CGSize(width: 200, height: 300)
+        func origin(_ icon: CGRect) -> CGPoint { DockClick.menuOrigin(size: size, icon: icon, screen: screen) }
+        // Bottom, left and right Docks.
+        #expect(origin(CGRect(x: 400, y: 5, width: 40, height: 40)) == CGPoint(x: 320, y: 353))
+        #expect(origin(CGRect(x: 5, y: 400, width: 40, height: 40)) == CGPoint(x: 53, y: 570))
+        #expect(origin(CGRect(x: 955, y: 400, width: 40, height: 40)) == CGPoint(x: 747, y: 570))
+        // Never out of the screen.
+        #expect(origin(CGRect(x: 20, y: 5, width: 40, height: 40)).x == 0)
+        #expect(origin(CGRect(x: 5, y: 700, width: 40, height: 40)).y == 800)
+    }
+
     @Test func theIconsAreRecognized() {
         let finder = URL(string: "file:///System/Library/CoreServices/Finder.app/")
         #expect(DockItem(subrole: "AXApplicationDockItem", url: finder) == .finder)

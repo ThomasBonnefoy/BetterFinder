@@ -30,13 +30,14 @@ private extension String {
     }
 }
 
-/// Decides what happens to the left clicks of the whole system so that a click
-/// on the Finder or on the Trash in the Dock opens BetterFinder instead of the
-/// Finder.
+/// Decides what happens to the clicks of the whole system so that a click on
+/// the Finder or on the Trash in the Dock opens BetterFinder instead of the
+/// Finder, and that a right click can show BetterFinder's menu.
 ///
 /// Such a click is kept from the Dock as a whole: the press, then the release,
 /// wherever it happens. Like a button, it only counts when the mouse is still
-/// on the same icon at the release. Every other click goes through.
+/// on the same icon at the release. A menu opens at the press, as the Dock's
+/// do. Every other click goes through.
 public struct DockClick: Sendable {
     public enum Decision: Equatable, Sendable {
         /// The click goes on to where it was meant for.
@@ -45,24 +46,39 @@ public struct DockClick: Sendable {
         case swallow
         /// Same, and BetterFinder is to answer for the icon.
         case swallowAndOpen(DockItem)
+        /// Same, and BetterFinder is to show its menu on the icon.
+        case swallowAndShowMenu(DockItem)
+    }
+
+    public enum Button: Sendable {
+        case left
+        case right
     }
 
     /// The icons whose clicks are taken; the others stay with the Dock.
     private let watched: Set<DockItem>
 
+    /// The icons whose menu is replaced.
+    private let menus: Set<DockItem>
+
     /// The icon pressed, until the release.
     private var pressed: DockItem?
 
-    public init(watching watched: Set<DockItem>) {
+    /// The button that opened a menu, until its release.
+    private var menuButton: Button?
+
+    public init(watching watched: Set<DockItem>, menus: Set<DockItem> = []) {
         self.watched = watched
+        self.menus = menus
     }
 
-    /// `hasModifiers`: a key such as Control (a right click) or Command is
-    /// held; these clicks stay with the Dock. `item`, the icon under the
+    /// `hasModifiers`: a key such as Command is held; these clicks stay with
+    /// the Dock. A click with Control asks for a menu: see `menuDown`. `item`, the icon under the
     /// mouse, is only asked when it matters: the answer costs a question to
     /// the Dock.
     public mutating func mouseDown(hasModifiers: Bool, item: () -> DockItem?) -> Decision {
         pressed = nil
+        menuButton = nil
         guard !hasModifiers, let item = item(), watched.contains(item) else { return .pass }
         pressed = item
         return .swallow
@@ -72,6 +88,43 @@ public struct DockClick: Sendable {
         guard let pressed else { return .pass }
         self.pressed = nil
         return item() == pressed ? .swallowAndOpen(pressed) : .swallow
+    }
+
+    /// A press that asks for a menu: the right button, or the left one with
+    /// Control.
+    public mutating func menuDown(_ button: Button, item: () -> DockItem?) -> Decision {
+        pressed = nil
+        menuButton = nil
+        guard !menus.isEmpty, let item = item(), menus.contains(item) else { return .pass }
+        menuButton = button
+        return .swallowAndShowMenu(item)
+    }
+
+    /// The release of `button`, which the Dock must not hear of either when
+    /// the press opened a menu.
+    public mutating func menuUp(_ button: Button) -> Decision {
+        guard menuButton == button else { return .pass }
+        menuButton = nil
+        return .swallow
+    }
+
+    /// Where the top left corner of a menu goes to sit beside `icon`, away
+    /// from the edge of the screen the Dock is on. Coordinates have their
+    /// origin at the bottom left, as windows do.
+    public static func menuOrigin(size: CGSize, icon: CGRect, screen: CGRect, gap: CGFloat = 8) -> CGPoint {
+        let toBottom = icon.minY - screen.minY
+        let toLeft = icon.minX - screen.minX
+        let toRight = screen.maxX - icon.maxX
+        var origin = if toBottom <= min(toLeft, toRight) {
+            CGPoint(x: icon.midX - size.width / 2, y: icon.maxY + gap + size.height)
+        } else if toLeft < toRight {
+            CGPoint(x: icon.maxX + gap, y: icon.midY + size.height / 2)
+        } else {
+            CGPoint(x: icon.minX - gap - size.width, y: icon.midY + size.height / 2)
+        }
+        origin.x = max(screen.minX, min(origin.x, screen.maxX - size.width))
+        origin.y = min(screen.maxY, max(origin.y, screen.minY + size.height))
+        return origin
     }
 
     /// How far from the edge of a screen the Dock can reach, with the largest

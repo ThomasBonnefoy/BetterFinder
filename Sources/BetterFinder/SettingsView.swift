@@ -162,8 +162,10 @@ struct SettingsView: View {
             }
             Section("Dock") {
                 Toggle("Ouvrir BetterFinder en cliquant sur le Finder", isOn: dockToggle(.finder))
+                Toggle("N'avoir que cette icône dans le Dock", isOn: singleIconToggle)
+                    .disabled(!dockClicks.wanted.contains(.finder))
                 Toggle("Ouvrir la corbeille dans BetterFinder", isOn: dockToggle(.trash))
-                Text("Ces clics dans le Dock ouvrent BetterFinder tant qu'il est lancé. Le clic droit et les fichiers glissés dessus ne changent pas : les fenêtres du Finder restent accessibles par un clic droit sur son icône.")
+                Text(dockCaption)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 if dockClicks.status == .needsPermission {
@@ -219,6 +221,21 @@ extension SettingsView {
 
     private func dockToggle(_ item: DockItem) -> Binding<Bool> {
         Binding(get: { dockClicks.wanted.contains(item) }, set: { dockClicks.setWanted($0, for: item) })
+    }
+
+    private var singleIconToggle: Binding<Bool> {
+        Binding(
+            get: { dockClicks.wantsSingleIcon && dockClicks.wanted.contains(.finder) },
+            set: { dockClicks.setWantsSingleIcon($0) }
+        )
+    }
+
+    private var dockCaption: String {
+        let base = "Ces clics dans le Dock ouvrent BetterFinder tant qu'il est lancé."
+        guard dockClicks.wantsSingleIcon, dockClicks.wanted.contains(.finder) else {
+            return base + " Le clic droit et les fichiers glissés dessus ne changent pas : les fenêtres du Finder restent accessibles par un clic droit sur son icône."
+        }
+        return base + " Un clic droit sur le Finder montre les fenêtres et les favoris de BetterFinder. Sans icône à lui, BetterFinder n'a plus de barre de menus en haut de l'écran ni de place dans Cmd+Tab ; les raccourcis clavier restent. S'il est épinglé dans le Dock, retirez-le en faisant glisser son icône hors du Dock."
     }
 
     private var finderCaption: String {
