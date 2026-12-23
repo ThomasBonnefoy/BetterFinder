@@ -51,6 +51,7 @@ struct SettingsView: View {
     @AppStorage(TerminalLauncher.preferenceKey) private var terminal = ""
     @State private var finderState = DefaultFileViewer.state
     @State private var finderError: String?
+    @State private var choosesServices = false
 
     var body: some View {
         Form {
@@ -69,6 +70,9 @@ struct SettingsView: View {
                 Toggle("Afficher les fichiers masqués dans les nouvelles fenêtres", isOn: $showsHiddenFiles)
                 Toggle("Afficher les extensions de nom de fichier dans les nouvelles fenêtres", isOn: $showsExtensions)
                 Toggle("Ouvrir le panneau d'informations dans les nouvelles fenêtres", isOn: $showsPreviewPane)
+            }
+            Section("Clic droit") {
+                Button("Choisir les services affichés directement…") { choosesServices = true }
             }
             Section("Barre latérale") {
                 Toggle("Développer jusqu'au dossier ouvert", isOn: $sidebarFollowsLocation)
@@ -97,6 +101,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .sheet(isPresented: $choosesServices) { PinnedServicesSheet() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             finderState = DefaultFileViewer.state
         }

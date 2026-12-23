@@ -68,9 +68,6 @@ struct FolderRow: View {
                 }
                 Divider()
                 Button("Copier le chemin d'accès") { model.clipboard.copyText(folder.url.path) }
-                Button("Afficher dans le Finder") {
-                    NSWorkspace.shared.activateFileViewerSelecting([folder.url])
-                }
             }
     }
 }

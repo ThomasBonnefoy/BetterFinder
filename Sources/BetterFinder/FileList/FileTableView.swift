@@ -120,7 +120,7 @@ enum FileColumn: String, CaseIterable {
 
 /// Table view that lets its coordinator handle keys first, and that answers
 /// the Edit menu (Cut, Copy, Paste, Delete) for the selected files.
-final class FileTable: NSTableView, @preconcurrency QLPreviewPanelDataSource, @preconcurrency QLPreviewPanelDelegate {
+final class FileTable: NSTableView, @preconcurrency QLPreviewPanelDataSource, @preconcurrency QLPreviewPanelDelegate, @preconcurrency NSServicesMenuRequestor {
     weak var coordinator: FileTableCoordinator?
 
     /// AppKit's "responsive scrolling" handles a trackpad gesture on another
@@ -187,6 +187,24 @@ final class FileTable: NSTableView, @preconcurrency QLPreviewPanelDataSource, @p
     override func otherMouseUp(with event: NSEvent) {
         guard event.isMiddleButton else { return super.otherMouseUp(with: event) }
         coordinator?.openInNewTab(row: row(at: convert(event.locationInWindow, from: nil)))
+    }
+
+    // MARK: Services
+
+    override func validRequestor(
+        forSendType sendType: NSPasteboard.PasteboardType?,
+        returnType: NSPasteboard.PasteboardType?
+    ) -> Any? {
+        if FileServices.accepts(send: sendType, return: returnType, selection: serviceSelection) { return self }
+        return super.validRequestor(forSendType: sendType, returnType: returnType)
+    }
+
+    func writeSelection(to pboard: NSPasteboard, types: [NSPasteboard.PasteboardType]) -> Bool {
+        FileServices.write(serviceSelection, to: pboard)
+    }
+
+    private var serviceSelection: [URL] {
+        coordinator?.model.selectedItems.map(\.url) ?? []
     }
 
     @objc func copy(_ sender: Any?) {
