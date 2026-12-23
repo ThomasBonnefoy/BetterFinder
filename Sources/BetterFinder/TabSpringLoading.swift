@@ -29,10 +29,16 @@ enum TabSpringLoading {
 
     /// An open window, or a tab in the background, that shows `location`.
     static func window(showing location: BrowserLocation) -> NSWindow? {
-        NSApp.windows
+        browserWindows.first { models.object(forKey: $0)?.location == location }
+    }
+
+    /// The open browser windows, tabs in the background included, each once.
+    static var browserWindows: [NSWindow] {
+        var seen = Set<ObjectIdentifier>()
+        return NSApp.windows
             .filter { $0.isVisible || $0.isMiniaturized }
-            .flatMap { [$0] + ($0.tabbedWindows ?? []) }
-            .first { models.object(forKey: $0)?.location == location }
+            .flatMap { $0.tabbedWindows ?? [$0] }
+            .filter { models.object(forKey: $0) != nil && seen.insert(ObjectIdentifier($0)).inserted }
     }
 
     /// Starts watching, once for the whole app.
