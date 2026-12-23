@@ -13,9 +13,9 @@ import Testing
         #expect(replacement.state(folderHandler: nil, fileViewer: nil) == .off)
     }
 
-    @Test func partialWhenOnlyOneDoes() {
-        #expect(replacement.state(folderHandler: "com.example.BetterFinder", fileViewer: nil) == .partial)
-        #expect(replacement.state(folderHandler: "com.apple.finder", fileViewer: "com.example.BetterFinder") == .partial)
+    @Test func tellsWhichOneWhenOnlyOneDoes() {
+        #expect(replacement.state(folderHandler: "com.example.BetterFinder", fileViewer: nil) == .foldersOnly)
+        #expect(replacement.state(folderHandler: "com.apple.finder", fileViewer: "com.example.BetterFinder") == .revealOnly)
     }
 
     @Test func restoringGoesBackToTheFinder() {
