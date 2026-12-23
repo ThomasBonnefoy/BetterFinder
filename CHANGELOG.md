@@ -4,6 +4,12 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 
 ## [Non publié]
 
+### Ajouté
+- Réglages, « Intégration » : ouvrir la corbeille du Dock dans BetterFinder au lieu du Finder. Désactivé par défaut ; demande l'autorisation « Accessibilité » et ne marche que tant que BetterFinder est lancé.
+
+### Corrigé
+- Dossier demandé par une autre app quand toutes les fenêtres étaient fermées : un onglet vide « BetterFinder » apparaissait à côté.
+
 ## [0.36.0] - 2026-12-23
 
 ### Ajouté
