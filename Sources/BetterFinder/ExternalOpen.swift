@@ -20,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         installOpenHandler()
         FileServices.register()
+        DockTrash.shared.start()
     }
 
     private func installOpenHandler() {
@@ -57,7 +58,10 @@ enum ExternalOpen {
     }
 
     static func receive(_ urls: [URL]) {
-        let requests = OpenRequest.requests(from: urls)
+        receive(OpenRequest.requests(from: urls))
+    }
+
+    static func receive(_ requests: [OpenRequest]) {
         guard !requests.isEmpty else { return }
         if let handler, handler(requests) {
             NSApp.activate()
