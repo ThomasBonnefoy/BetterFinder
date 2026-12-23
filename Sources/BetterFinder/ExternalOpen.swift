@@ -91,7 +91,7 @@ enum ExternalOpen {
     /// The app that asks lets BetterFinder come forward by itself, but only
     /// when it has an icon in the Dock.
     private static func comeForward() {
-        if NSApp.activationPolicy() == .regular { NSApp.activate() } else { AppPresence.bringToFront() }
+        if DockClicks.shared.hidesOwnIcon { AppPresence.bringToFront() } else { NSApp.activate() }
     }
 
     /// The requests that were waiting, handed over once.

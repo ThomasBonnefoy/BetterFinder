@@ -8,7 +8,7 @@ import AppKit
 /// Accessibility permission, which that mode needs anyway (see `DockClicks`).
 @MainActor
 enum AppPresence {
-    private static var hasIcon: Bool { NSApp.activationPolicy() == .regular }
+    private static var hasIcon: Bool { !DockClicks.shared.hidesOwnIcon }
 
     /// Only comes forward: no window opens when there is none, as long as
     /// BetterFinder has no icon.
