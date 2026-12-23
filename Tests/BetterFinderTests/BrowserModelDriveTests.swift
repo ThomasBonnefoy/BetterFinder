@@ -36,6 +36,33 @@ private struct ShareProbe: ReachabilityProbing {
     func isReachable(host: String, port: Int) async -> Bool { host == share.host && share.isReachable }
 }
 
+/// A probe whose answers are given by the test, one call at a time, so that
+/// overlapping refreshes finish in the order the test chooses.
+private actor HeldProbe: ReachabilityProbing {
+    private var calls = 0
+    private var held: [Int: CheckedContinuation<Bool, Never>] = [:]
+    private var arrivals: [Int: CheckedContinuation<Void, Never>] = [:]
+
+    func isReachable(host: String, port: Int) async -> Bool {
+        calls += 1
+        let call = calls
+        return await withCheckedContinuation { continuation in
+            held[call] = continuation
+            arrivals.removeValue(forKey: call)?.resume()
+        }
+    }
+
+    /// Returns once the given call (1 is the first) is waiting for its answer.
+    func arrival(of call: Int) async {
+        guard calls < call else { return }
+        await withCheckedContinuation { arrivals[call] = $0 }
+    }
+
+    func answer(_ call: Int, _ reachable: Bool) {
+        held.removeValue(forKey: call)?.resume(returning: reachable)
+    }
+}
+
 private struct ShareMounter: DriveMounting {
     let share: FakeShare
     func mount(_ drive: NetworkDrive, allowUI: Bool) async throws -> URL {
@@ -129,6 +156,56 @@ private struct ShareMounter: DriveMounting {
         model.goBack()
         try await settled(model)
         #expect(model.currentURL == root)
+    }
+
+    @Test func clickingAReachableDriveConnectsItEvenWhenAnotherCheckStartsMeanwhile() async throws {
+        defer { cleanUp() }
+        let share = self.share
+        let probe = HeldProbe()
+        // Read from the saved list: `add` would also schedule refreshes of its
+        // own, whose probes nobody would answer.
+        let store = NetworkDriveStore(fileURL: root.appending(path: "held-drives.json"))
+        try store.save([drive])
+        let monitor = DriveMonitor(
+            store: store,
+            probe: probe,
+            mounter: ShareMounter(share: share),
+            mountTable: { share.entries }
+        )
+        monitor.loadDrives()
+        let model = BrowserModel(start: root)
+        model.attach(monitor)
+
+        // The drive is known to be offline, then its server comes back.
+        let first = Task { await monitor.refresh() }
+        await probe.arrival(of: 1)
+        await probe.answer(1, false)
+        await first.value
+        #expect(monitor.status(of: drive.id) == .offline)
+        share.isReachable = true
+
+        // The timer checks the drives while the click is still checking.
+        var clickIsOver = false
+        let click = Task {
+            await model.connectDrive(drive.id)
+            clickIsOver = true
+        }
+        await probe.arrival(of: 2)
+        let timer = Task { await monitor.refresh() }
+        await probe.arrival(of: 3)
+
+        // The click gets its answer first. Leave it a chance to give up too
+        // early: the outcome below must not depend on how long this lasts.
+        await probe.answer(2, true)
+        for _ in 0..<20 where !clickIsOver {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        await probe.answer(3, true)
+        await timer.value
+        await click.value
+
+        #expect(share.isMounted)
+        #expect(monitor.driveMounted(at: share.folder) == drive)
     }
 
     @Test func theDrivePageTurnsIntoTheContentWhenTheDriveComesBack() async throws {

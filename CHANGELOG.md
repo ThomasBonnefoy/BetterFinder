@@ -4,6 +4,9 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 
 ## [Non publié]
 
+### Corrigé
+- Lecteurs réseau : cliquer sur un lecteur joignable pouvait ne rien faire quand une autre vérification des lecteurs démarrait au même moment.
+
 ## [0.37.0] - 2026-12-23
 
 ### Ajouté
