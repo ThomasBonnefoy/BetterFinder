@@ -4,6 +4,9 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 
 ## [Non publié]
 
+### Corrigé
+- Chaque fenêtre ou onglet fermé restait en mémoire : BetterFinder devenait de plus en plus lent à ouvrir un dossier, jusqu'à ce qu'on le relance.
+
 ## [1.0.2] - 2026-12-23
 
 ### Corrigé

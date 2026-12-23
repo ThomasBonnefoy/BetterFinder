@@ -92,6 +92,11 @@ final class BrowserModel {
     /// Copies and moves waiting for answers about names already taken. The
     /// first one is being asked about.
     private(set) var conflictPrompts: [ConflictPrompt] = []
+    /// True while an operation is running or something is asked or told to the
+    /// user: the window must not let go of its content, even closed.
+    var needsItsWindow: Bool {
+        activity != nil || alert != nil || deleteConfirmation != nil || !conflictPrompts.isEmpty
+    }
     /// The window's undo manager, so that Edit > Undo covers file operations.
     @ObservationIgnored var undoManager: UndoManager?
 
