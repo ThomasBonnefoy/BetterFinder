@@ -4,6 +4,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 
 ## [Non publié]
 
+## [0.33.0] - 2026-12-23
+
 ### Ajouté
 - Barre latérale : les favoris « Applications » et « Images » ont les mêmes icônes que dans le Finder.
 - Les Services de macOS au clic droit sur des fichiers (sous-menu « Services »), comme « Uninstall with Pearcleaner », les actions de The Unarchiver ou vos actions rapides Automator. Les extensions propres au Finder (icônes et menus de synchronisation, comme Seafile) restent réservées au Finder.
