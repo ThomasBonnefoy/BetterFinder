@@ -50,6 +50,7 @@ import Testing
     private func model(at folder: URL) async throws -> BrowserModel {
         let model = BrowserModel(start: folder, clipboard: clipboard)
         model.undoManager = undoManager
+        model.executor = .trashing(into: root.appending(path: ".Trash"))
         model.start()
         try await settled(model)
         return model
@@ -119,13 +120,6 @@ import Testing
         defer { cleanUp() }
         try Data("old".utf8).write(to: target.appending(path: "a.txt"))
         let model = try await model(at: source)
-        let trash = root.appending(path: "Trash")
-        try files.createDirectory(at: trash, withIntermediateDirectories: true)
-        model.executor.trashItem = { url in
-            let destination = trash.appending(path: UUID().uuidString)
-            try FileManager.default.moveItem(at: url, to: destination)
-            return destination
-        }
         model.trashProbe = { _ in true }
 
         model.drop([source.appending(path: "a.txt")], into: target, mode: .copy)
