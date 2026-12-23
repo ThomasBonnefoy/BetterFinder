@@ -7,6 +7,12 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 ### Corrigé
 - Dépôt Git : un changement de branche fait ailleurs juste au moment où le dossier s'ouvrait pouvait passer inaperçu, et l'ancienne branche restait affichée.
 
+## [1.0.0] - 2026-12-23
+
+### Ajouté
+- Réglages, « Intégration » : ouvrir BetterFinder en cliquant sur l'icône du Finder dans le Dock. Désactivé par défaut, à côté du réglage de la corbeille et avec la même autorisation « Accessibilité ». Un clic droit sur l'icône donne toujours accès aux fenêtres du Finder.
+- Réglages, « Intégration » : n'avoir qu'une icône dans le Dock, celle du Finder, que macOS ne permet pas d'enlever. BetterFinder masque la sienne et un clic droit sur le Finder montre son menu : fenêtres ouvertes, favoris, réglages. Cmd+Q ferme alors les fenêtres sans quitter BetterFinder, pour que l'icône continue de l'ouvrir ; « Quitter BetterFinder » est dans ce menu. Désactivé par défaut : une app sans icône n'a plus de barre de menus ni de place dans Cmd+Tab.
+
 ## [0.37.0] - 2026-12-23
 
 ### Ajouté
