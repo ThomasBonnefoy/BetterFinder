@@ -10,15 +10,18 @@ public struct ServiceEntry: Equatable, Identifiable, Sendable {
     public let title: String
     /// The application or workflow that offers it.
     public let provider: String
+    /// Where that application or workflow is, to show its icon.
+    public let providerPath: String
     /// The content types of the files it takes; empty when it takes any.
     public let fileTypes: [String]
 
     public var id: String { menuName }
 
-    public init(menuName: String, title: String, provider: String, fileTypes: [String]) {
+    public init(menuName: String, title: String, provider: String, providerPath: String = "", fileTypes: [String]) {
         self.menuName = menuName
         self.title = title
         self.provider = provider
+        self.providerPath = providerPath
         self.fileTypes = fileTypes
     }
 
@@ -32,6 +35,7 @@ public struct ServiceEntry: Equatable, Identifiable, Sendable {
     public static func entries(
         fromInfo info: [String: Any],
         provider: String,
+        providerPath: String = "",
         localize: (String) -> String = { $0 }
     ) -> [ServiceEntry] {
         let declared = info["NSServices"] as? [[String: Any]] ?? []
@@ -44,7 +48,9 @@ public struct ServiceEntry: Equatable, Identifiable, Sendable {
             guard !fileTypes.isEmpty || !anyFileSendTypes.isDisjoint(with: sendTypes) else { return nil }
             // "Submenu/Item": only the item is shown.
             let title = localize(menuName).split(separator: "/").last.map(String.init) ?? menuName
-            return ServiceEntry(menuName: menuName, title: title, provider: provider, fileTypes: fileTypes)
+            return ServiceEntry(
+                menuName: menuName, title: title, provider: provider,
+                providerPath: providerPath, fileTypes: fileTypes)
         }
     }
 

@@ -35,6 +35,7 @@ enum ServiceCatalog {
         return ServiceEntry.entries(
             fromInfo: info,
             provider: url.deletingPathExtension().lastPathComponent,
+            providerPath: url.path,
             localize: { bundle?.localizedString(forKey: $0, value: $0, table: "ServicesMenu") ?? $0 }
         )
     }
@@ -116,11 +117,16 @@ struct PinnedServicesSheet: View {
                     get: { store.pinned.contains(service.menuName) },
                     set: { store.setPinned($0, service.menuName) }
                 )) {
-                    VStack(alignment: .leading) {
-                        Text(verbatim: service.title)
-                        Text(verbatim: service.provider)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                    HStack(spacing: 8) {
+                        Image(nsImage: NSWorkspace.shared.icon(forFile: service.providerPath))
+                            .resizable()
+                            .frame(width: 24, height: 24)
+                        VStack(alignment: .leading) {
+                            Text(verbatim: service.title)
+                            Text(verbatim: service.provider)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 }
                 .toggleStyle(.checkbox)
