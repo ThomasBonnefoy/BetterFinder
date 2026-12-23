@@ -57,7 +57,10 @@ enum ExternalOpen {
     }
 
     static func receive(_ urls: [URL]) {
-        let requests = OpenRequest.requests(from: urls)
+        receive(OpenRequest.requests(from: urls))
+    }
+
+    static func receive(_ requests: [OpenRequest]) {
         guard !requests.isEmpty else { return }
         if let handler, handler(requests) {
             NSApp.activate()
