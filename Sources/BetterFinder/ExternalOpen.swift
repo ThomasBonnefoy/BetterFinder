@@ -23,6 +23,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         DockClicks.shared.start()
     }
 
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        AppPresence.answerToQuitting()
+    }
+
     private func installOpenHandler() {
         NSAppleEventManager.shared().setEventHandler(
             self,

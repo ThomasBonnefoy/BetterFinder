@@ -44,6 +44,54 @@ enum AppPresence {
         bringToFront()
     }
 
+    // MARK: - Quitting
+
+    /// Set by `quit`, the one way to really quit from BetterFinder itself when
+    /// it has no icon.
+    private static var isQuitting = false
+
+    static func quit() {
+        isQuitting = true
+        NSApp.terminate(nil)
+        // Only reached when something refused.
+        isQuitting = false
+    }
+
+    /// Whether a request to quit only closes the windows. Without an icon of
+    /// its own, BetterFinder answers for the Finder's, which would go back to
+    /// the Finder if it quit: Command-Q then leaves it running, as the Finder
+    /// always is. macOS asks with an Apple event, when the session ends for
+    /// instance, and is never refused.
+    static func staysRunning(hasIcon: Bool, isChosenInDockMenu: Bool, isAskedByEvent: Bool) -> Bool {
+        !hasIcon && !isChosenInDockMenu && !isAskedByEvent
+    }
+
+    static func answerToQuitting() -> NSApplication.TerminateReply {
+        let event = NSAppleEventManager.shared().currentAppleEvent
+        let isAskedByEvent = event?.eventClass == AEEventClass(kCoreEventClass)
+            && event?.eventID == AEEventID(kAEQuitApplication)
+        guard staysRunning(hasIcon: hasIcon, isChosenInDockMenu: isQuitting, isAskedByEvent: isAskedByEvent)
+        else { return .terminateNow }
+        closeWindows()
+        return .terminateCancel
+    }
+
+    /// Closes every window but the ones that wait for an answer, then gives
+    /// the keyboard back to the app that was there before: without an icon,
+    /// the menu bar is still its own.
+    private static func closeWindows() {
+        let windows = TabSpringLoading.browserWindows
+            + NSApp.windows.filter { $0.isVisible && $0.styleMask.contains(.closable) }
+        for window in windows where window.attachedSheet == nil && (window.isVisible || window.isMiniaturized) {
+            window.close()
+        }
+        guard TabSpringLoading.browserWindows.isEmpty,
+              let previous = NSWorkspace.shared.menuBarOwningApplication, previous != .current
+        else { return }
+        NSApp.yieldActivation(to: previous)
+        previous.activate(from: .current)
+    }
+
     private static func openAgain() {
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.activates = true

@@ -75,7 +75,7 @@ enum DockMenu {
             else { return }
             NSWorkspace.shared.openApplication(at: finder, configuration: NSWorkspace.OpenConfiguration())
         })
-        menu.addItem(ActionItem("Quitter BetterFinder") { NSApp.terminate(nil) })
+        menu.addItem(ActionItem("Quitter BetterFinder") { AppPresence.quit() })
         return menu
     }
 

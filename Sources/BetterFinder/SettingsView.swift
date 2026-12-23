@@ -235,7 +235,7 @@ extension SettingsView {
         guard dockClicks.wantsSingleIcon, dockClicks.wanted.contains(.finder) else {
             return base + " Le clic droit et les fichiers glissés dessus ne changent pas : les fenêtres du Finder restent accessibles par un clic droit sur son icône."
         }
-        return base + " Un clic droit sur le Finder montre les fenêtres et les favoris de BetterFinder. Sans icône à lui, BetterFinder n'a plus de barre de menus en haut de l'écran ni de place dans Cmd+Tab ; les raccourcis clavier restent. S'il est épinglé dans le Dock, retirez-le en faisant glisser son icône hors du Dock."
+        return base + " Un clic droit sur le Finder montre les fenêtres et les favoris de BetterFinder. Sans icône à lui, BetterFinder n'a plus de barre de menus en haut de l'écran ni de place dans Cmd+Tab ; les raccourcis clavier restent. Cmd+Q ferme ses fenêtres sans le quitter : pour cela, passez par ce menu. S'il est épinglé dans le Dock, retirez-le en faisant glisser son icône hors du Dock."
     }
 
     private var finderCaption: String {
