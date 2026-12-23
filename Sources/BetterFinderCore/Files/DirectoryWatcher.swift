@@ -46,6 +46,14 @@ public final class DirectoryWatcher: @unchecked Sendable {
         }
     }
 
+    /// Returns once the folder last given to `watch` is being watched. What is
+    /// read after that cannot miss a change: a later one calls back.
+    public func waitUntilWatching() async {
+        await withCheckedContinuation { continuation in
+            queue.async { continuation.resume() }
+        }
+    }
+
     public func stop() {
         queue.async { [weak self] in self?.cancelCurrent() }
     }

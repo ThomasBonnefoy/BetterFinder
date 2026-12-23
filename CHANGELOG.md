@@ -4,6 +4,9 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 
 ## [Non publié]
 
+### Corrigé
+- Dépôt Git : un changement de branche fait ailleurs juste au moment où le dossier s'ouvrait pouvait passer inaperçu, et l'ancienne branche restait affichée.
+
 ## [0.37.0] - 2026-12-23
 
 ### Ajouté
