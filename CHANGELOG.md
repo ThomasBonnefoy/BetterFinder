@@ -5,6 +5,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 ## [Non publié]
 
 ### Ajouté
+- Barre latérale : les favoris « Applications » et « Images » ont les mêmes icônes que dans le Finder.
 - Les Services de macOS au clic droit sur des fichiers (sous-menu « Services »), comme « Uninstall with Pearcleaner », les actions de The Unarchiver ou vos actions rapides Automator. Les extensions propres au Finder (icônes et menus de synchronisation, comme Seafile) restent réservées au Finder.
 - Le clic droit ne propose plus « Afficher dans le Finder » (le bouton de la barre d'outils reste proposé).
 - Réglages, « Clic droit » : cocher les services à afficher directement dans le menu, sans passer par le sous-menu « Services ».
