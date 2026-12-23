@@ -4,6 +4,9 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 
 ## [Non publié]
 
+### Ajouté
+- Réglages, « Intégration » : ouvrir BetterFinder en cliquant sur l'icône du Finder dans le Dock. Désactivé par défaut, à côté du réglage de la corbeille et avec la même autorisation « Accessibilité ». Un clic droit sur l'icône donne toujours accès aux fenêtres du Finder.
+
 ## [0.37.0] - 2026-12-23
 
 ### Ajouté

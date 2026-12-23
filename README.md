@@ -34,7 +34,7 @@ L'idée de départ : garder les **lecteurs réseau toujours visibles dans la bar
 - Propriétés (`Cmd+I`) avec la taille réelle d'un dossier, calculée en tâche de fond
 - Extensions de nom de fichier affichables ou masquables (menu Présentation)
 - **À la place du Finder pour les dossiers** : un dossier glissé sur l'icône du Dock et « Ouvrir avec » ouvrent BetterFinder ; un réglage (Réglages > Intégration) lui envoie aussi « Afficher dans le Finder » et, si macOS le permet (macOS 27 le refuse), le double-clic sur un dossier et `open <dossier>`. Un autre choisit où cela s'affiche : onglet affiché, nouvel onglet ou nouvelle fenêtre. Le Finder reste lancé pour le Bureau, le Dock et les boîtes Ouvrir et Enregistrer
-- **Corbeille du Dock** : un réglage (Réglages > Intégration, désactivé par défaut) fait ouvrir BetterFinder quand on clique dessus, tant qu'il est lancé. macOS n'a pas de réglage pour cela : BetterFinder intercepte ce clic, ce qui demande de l'ajouter dans Réglages Système > Confidentialité et sécurité > Accessibilité
+- **Finder et corbeille du Dock** : deux réglages (Réglages > Intégration, désactivés par défaut) font ouvrir BetterFinder quand on clique sur l'icône du Finder ou sur la corbeille, tant qu'il est lancé. Le clic droit reste au Finder. macOS n'a pas de réglage pour cela : BetterFinder intercepte ces clics, ce qui demande de l'ajouter dans Réglages Système > Confidentialité et sécurité > Accessibilité
 - Réglages (`Cmd+,`) : page d'ouverture, présentation, fichiers masqués, extensions, barre d'outils, infos Git, terminal, Finder
 
 La suite est décrite dans le [journal des modifications](CHANGELOG.md).
