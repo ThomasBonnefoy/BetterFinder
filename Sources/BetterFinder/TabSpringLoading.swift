@@ -27,6 +27,14 @@ enum TabSpringLoading {
         models.setObject(model, forKey: window)
     }
 
+    /// An open window, or a tab in the background, that shows `location`.
+    static func window(showing location: BrowserLocation) -> NSWindow? {
+        NSApp.windows
+            .filter { $0.isVisible || $0.isMiniaturized }
+            .flatMap { [$0] + ($0.tabbedWindows ?? []) }
+            .first { models.object(forKey: $0)?.location == location }
+    }
+
     /// Starts watching, once for the whole app.
     static func start() {
         guard timer == nil else { return }
