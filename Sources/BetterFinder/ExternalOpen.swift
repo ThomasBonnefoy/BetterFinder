@@ -20,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         installOpenHandler()
         FileServices.register()
+        DockTrash.shared.start()
     }
 
     private func installOpenHandler() {
