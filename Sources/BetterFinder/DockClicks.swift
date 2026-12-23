@@ -1,57 +1,75 @@
 import AppKit
 import BetterFinderCore
 
-/// The setting that makes a click on the Dock's Trash open BetterFinder, and
-/// what it needs: the Accessibility permission, which the user gives in the
-/// System Settings and can take back at any time.
+/// The settings that make a click on the Finder or on the Trash of the Dock
+/// open BetterFinder, and what they need: the Accessibility permission, which
+/// the user gives in the System Settings and can take back at any time.
 @MainActor
 @Observable
-final class DockTrash {
+final class DockClicks {
     enum Status: Equatable {
         case off
-        /// Asked for, but macOS does not let BetterFinder see the clicks yet.
+        /// Something is asked for, but macOS does not let BetterFinder see the clicks yet.
         case needsPermission
         case on
     }
 
-    static let shared = DockTrash()
-    static let defaultsKey = "OpensDockTrash"
+    static let shared = DockClicks()
 
+    /// The icons BetterFinder is to answer for.
+    private(set) var wanted: Set<DockItem>
     private(set) var status = Status.off
-    @ObservationIgnored private var tap: DockTrashTap?
+    @ObservationIgnored private var tap: DockClickTap?
+    /// What `tap` was made for.
+    @ObservationIgnored private var watched: Set<DockItem> = []
 
-    private init() {}
+    private init() {
+        wanted = Set(DockItem.allCases.filter { UserDefaults.standard.bool(forKey: Self.defaultsKey(for: $0)) })
+    }
 
-    var isWanted: Bool {
-        get { UserDefaults.standard.bool(forKey: Self.defaultsKey) }
-        set {
-            UserDefaults.standard.set(newValue, forKey: Self.defaultsKey)
-            update()
-            if status == .needsPermission { askPermission() }
+    private static func defaultsKey(for item: DockItem) -> String {
+        switch item {
+        case .finder: "OpensDockFinder"
+        case .trash: "OpensDockTrash"
         }
     }
 
-    /// Follows the setting, and the permission when it is given or taken back.
+    func setWanted(_ isWanted: Bool, for item: DockItem) {
+        UserDefaults.standard.set(isWanted, forKey: Self.defaultsKey(for: item))
+        if isWanted { wanted.insert(item) } else { wanted.remove(item) }
+        update()
+        if isWanted, status == .needsPermission { askPermission() }
+    }
+
+    /// Follows the settings, and the permission when it is given or taken back.
     func start() {
         update()
         DistributedNotificationCenter.default().addObserver(
             forName: Notification.Name("com.apple.accessibility.api"), object: nil, queue: .main
         ) { _ in
             // The notification comes before the new answer of macOS.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { DockTrash.shared.update() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { DockClicks.shared.update() }
         }
     }
 
     func update() {
-        guard isWanted, AXIsProcessTrusted() else {
+        let isAllowed = !wanted.isEmpty && AXIsProcessTrusted()
+        if !isAllowed || watched != wanted {
             tap?.stop()
             tap = nil
-            status = isWanted ? .needsPermission : .off
+        }
+        guard isAllowed else {
+            status = wanted.isEmpty ? .off : .needsPermission
             return
         }
         if tap == nil {
-            let new = DockTrashTap { DispatchQueue.main.async { DockTrash.open() } }
-            if new.start() { tap = new }
+            let new = DockClickTap(watching: wanted) { item in
+                DispatchQueue.main.async { DockClicks.open(item) }
+            }
+            if new.start() {
+                tap = new
+                watched = wanted
+            }
         }
         status = tap == nil ? .needsPermission : .on
     }
@@ -70,9 +88,18 @@ final class DockTrash {
         _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
     }
 
+    private static func open(_ item: DockItem) {
+        switch item {
+        // As a click on BetterFinder's own icon: its windows come forward, or
+        // a new one opens when there is none.
+        case .finder: comeToFront()
+        case .trash: openTrash()
+        }
+    }
+
     /// Goes back to the Trash when a window or a tab shows it already, rather
     /// than adding a tab at each click.
-    private static func open() {
+    private static func openTrash() {
         let trash = BrowserModel.normalized(TrashFolder.url)
         if let window = TabSpringLoading.window(showing: .folder(trash)) {
             window.makeKeyAndOrderFront(nil)
