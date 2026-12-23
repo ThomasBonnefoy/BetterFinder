@@ -4,6 +4,16 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 
 ## [Non publié]
 
+## [0.35.0] - 2026-12-23
+
+### Ajouté
+- Réglages : la barre d'outils s'y personnalise, dans son propre onglet.
+- Réglages, « Général » : le numéro de version de l'app.
+
+### Modifié
+- Réglages : la fenêtre se redimensionne, et les réglages sont rangés en quatre onglets (Général, Fichiers, Barre d'outils, Intégration).
+- Personnalisation de la barre d'outils : la barre y est dessinée comme la vraie. On y glisse les éléments à l'endroit voulu, un trait montrant où ils iront, et on les glisse dehors pour les retirer.
+
 ## [0.34.0] - 2026-12-23
 
 ### Ajouté
