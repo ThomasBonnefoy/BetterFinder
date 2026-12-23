@@ -5,10 +5,12 @@ import BetterFinderCore
 
 @MainActor
 @Suite(.serialized) struct BrowserModelGitTests {
+    /// Runs Git without the maintenance a commit starts in the background: it
+    /// would change `.git` while the model watches it.
     private func git(_ arguments: [String], in folder: URL) throws {
         let process = Process()
         process.executableURL = try #require(GitReader.executable)
-        process.arguments = ["-C", folder.path] + arguments
+        process.arguments = ["-c", "maintenance.auto=false", "-C", folder.path] + arguments
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
         try process.run()
@@ -152,15 +154,20 @@ import BetterFinderCore
     @Test func canBeTurnedOffInTheSettings() async throws {
         let root = try makeTree()
         defer { try? FileManager.default.removeItem(at: root) }
-        UserDefaults.standard.set(false, forKey: AppSettings.showsGitInfoKey)
-        defer { UserDefaults.standard.removeObject(forKey: AppSettings.showsGitInfoKey) }
+        // Set for this process only: the saved settings are shared with any
+        // other test run going on at the same time.
+        let defaults = UserDefaults.standard
+        let arguments = defaults.volatileDomain(forName: UserDefaults.argumentDomain)
+        defaults.setVolatileDomain(
+            arguments.merging([AppSettings.showsGitInfoKey: false]) { $1 }, forName: UserDefaults.argumentDomain)
+        defer { defaults.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain) }
 
         let model = BrowserModel(start: root.appending(path: "repo"))
         model.start()
         try await settled(model)
         #expect(model.gitInfo == nil)
 
-        UserDefaults.standard.removeObject(forKey: AppSettings.showsGitInfoKey)
+        defaults.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
         model.refreshGit()
         try await settled(model)
         #expect(model.gitInfo?.status.branch == "main")
