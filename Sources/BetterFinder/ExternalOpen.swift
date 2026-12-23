@@ -23,6 +23,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         DockClicks.shared.start()
     }
 
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        DockClicks.shared.updateOwnIcon()
+        return true
+    }
+
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         AppPresence.answerToQuitting()
     }
@@ -66,6 +71,7 @@ enum ExternalOpen {
     }
 
     static func receive(_ requests: [OpenRequest]) {
+        DockClicks.shared.updateOwnIcon()
         guard !requests.isEmpty else { return }
         if let handler, handler(requests) {
             comeForward()
