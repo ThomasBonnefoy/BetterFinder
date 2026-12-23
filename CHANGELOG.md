@@ -5,6 +5,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 ## [Non publié]
 
 ### Ajouté
+- Les Services de macOS au clic droit sur des fichiers (sous-menu « Services »), comme « Uninstall with Pearcleaner », les actions de The Unarchiver ou vos actions rapides Automator. Les extensions propres au Finder (icônes et menus de synchronisation, comme Seafile) restent réservées au Finder.
+- Réglages, « Clic droit » : cocher les services à afficher directement dans le menu, sans passer par le sous-menu « Services ».
 - Copie ou déplacement sur un nom déjà pris : une fenêtre propose « Remplacer » (l'ancien va à la corbeille), « Conserver les deux », « Fusionner » pour les dossiers ou « Ignorer », avec « Appliquer à tous ». Sur un lecteur sans corbeille, le remplacement est annoncé comme définitif. Annuler (`Cmd+Z`) rend ce qui a été remplacé, sauf après un remplacement définitif.
 - Barre latérale : « Ce Mac », « Favoris », « Lecteurs réseau » et « Emplacements » se réorganisent en glissant la ligne ou le titre sur un autre, ou par clic droit (« Monter », « Descendre »).
 - Éjecter les clés USB, disques externes et images disque : bouton ⏏ dans la barre latérale et sur « Ce Mac », et « Éjecter » au clic droit. Les images disque (`.dmg`) ont leur propre icône. Une fenêtre qui montrait le disque revient à « Ce Mac ».
