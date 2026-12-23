@@ -39,6 +39,12 @@ public struct ToolbarLayout: Equatable, Sendable {
 
     public static func isSpace(_ item: String) -> Bool { spaceKind(of: item) != nil }
 
+    /// Whether macOS draws two neighbours in the same capsule: it joins all
+    /// that touches, except the view mode, which has a capsule of its own.
+    public static func sharesCapsule(_ first: String, _ second: String) -> Bool {
+        [first, second].allSatisfy { !isSpace($0) && $0 != "viewMode" }
+    }
+
     /// What a new user sees.
     public static let standardItems: [String] = [
         "back", "forward", "up", "address", "viewMode", "reload", "newTab", "newFile", "search",

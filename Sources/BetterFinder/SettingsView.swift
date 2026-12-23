@@ -39,6 +39,16 @@ enum AppSettings {
     }
 }
 
+/// The version of the app, as written in its Info.plist by `bundle.sh`.
+enum AppVersion {
+    static var text: String {
+        let info = Bundle.main.infoDictionary ?? [:]
+        guard let version = info["CFBundleShortVersionString"] as? String else { return "Développement" }
+        guard let build = info["CFBundleVersion"] as? String else { return version }
+        return "\(version) (build \(build))"
+    }
+}
+
 /// The Settings window (Cmd+,).
 struct SettingsView: View {
     @AppStorage(AppSettings.opensOnComputerKey) private var opensOnComputer = true
@@ -54,6 +64,21 @@ struct SettingsView: View {
     @State private var choosesServices = false
 
     var body: some View {
+        TabView {
+            Tab("Général", systemImage: "gearshape") { general }
+            Tab("Fichiers", systemImage: "folder") { files }
+            Tab("Barre d'outils", systemImage: "menubar.rectangle") {
+                ToolbarEditor()
+                    .padding(20)
+            }
+            Tab("Intégration", systemImage: "puzzlepiece.extension") { integration }
+        }
+        .frame(minWidth: 520, idealWidth: 720, maxWidth: .infinity,
+               minHeight: 420, idealHeight: 540, maxHeight: .infinity)
+        .background(ResizableWindow())
+    }
+
+    private var general: some View {
         Form {
             Section("Ouverture") {
                 Picker("Nouvelles fenêtres et onglets", selection: $opensOnComputer) {
@@ -61,25 +86,40 @@ struct SettingsView: View {
                     Text("Dossier personnel").tag(false)
                 }
             }
-            Section("Fichiers") {
+            Section("Barre latérale") {
+                Toggle("Développer jusqu'au dossier ouvert", isOn: $sidebarFollowsLocation)
+            }
+            Section("À propos") {
+                LabeledContent("Version") {
+                    Text(verbatim: AppVersion.text).textSelection(.enabled)
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private var files: some View {
+        Form {
+            Section("Dans les nouvelles fenêtres") {
                 Picker("Présentation", selection: $viewMode) {
                     ForEach(ViewMode.allCases, id: \.rawValue) { mode in
                         Text(mode.title).tag(mode.rawValue)
                     }
                 }
-                Toggle("Afficher les fichiers masqués dans les nouvelles fenêtres", isOn: $showsHiddenFiles)
-                Toggle("Afficher les extensions de nom de fichier dans les nouvelles fenêtres", isOn: $showsExtensions)
-                Toggle("Ouvrir le panneau d'informations dans les nouvelles fenêtres", isOn: $showsPreviewPane)
+                Toggle("Afficher les fichiers masqués", isOn: $showsHiddenFiles)
+                Toggle("Afficher les extensions de nom de fichier", isOn: $showsExtensions)
+                Toggle("Ouvrir le panneau d'informations", isOn: $showsPreviewPane)
             }
             Section("Clic droit") {
                 Button("Choisir les services affichés directement…") { choosesServices = true }
             }
-            Section("Barre latérale") {
-                Toggle("Développer jusqu'au dossier ouvert", isOn: $sidebarFollowsLocation)
-            }
-            Section("Git") {
-                Toggle("Afficher la branche et l'état des fichiers dans les dépôts Git", isOn: $showsGitInfo)
-            }
+        }
+        .formStyle(.grouped)
+        .sheet(isPresented: $choosesServices) { PinnedServicesSheet() }
+    }
+
+    private var integration: some View {
+        Form {
             Section("Finder") {
                 Toggle("Ouvrir les dossiers avec BetterFinder à la place du Finder", isOn: finderToggle)
                 Text(finderCaption)
@@ -99,14 +139,14 @@ struct SettingsView: View {
                     }
                 }
             }
+            Section("Git") {
+                Toggle("Afficher la branche et l'état des fichiers dans les dépôts Git", isOn: $showsGitInfo)
+            }
         }
         .formStyle(.grouped)
-        .sheet(isPresented: $choosesServices) { PinnedServicesSheet() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             finderState = DefaultFileViewer.state
         }
-        .frame(width: 460)
-        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -151,5 +191,26 @@ extension SettingsView {
     private var automaticTerminalTitle: String {
         guard let first = installedTerminals.first else { return "Automatique" }
         return "Automatique (\(first.name))"
+    }
+}
+
+/// Lets the user resize the window it is in. macOS makes the Settings window
+/// a fixed size, and `windowResizability` does not change that. SwiftUI may
+/// set the style of the window again, so it is watched.
+private struct ResizableWindow: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView { Watcher() }
+    func updateNSView(_ view: NSView, context: Context) {}
+
+    private final class Watcher: NSView {
+        private var observation: NSKeyValueObservation?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            observation = window?.observe(\.styleMask, options: [.initial]) { window, _ in
+                MainActor.assumeIsolated {
+                    if !window.styleMask.contains(.resizable) { window.styleMask.insert(.resizable) }
+                }
+            }
+        }
     }
 }
