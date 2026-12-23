@@ -29,6 +29,11 @@ final class DockClicks {
     private(set) var wantsSingleIcon: Bool
     private static let singleIconKey = "HidesOwnDockIcon"
 
+    /// Whether BetterFinder goes without an icon now. To ask rather than
+    /// `NSApp.activationPolicy()`: that one asks macOS each time, and answers
+    /// "regular" when macOS happens not to reply.
+    var hidesOwnIcon: Bool { wantsSingleIcon && wanted.contains(.finder) && status == .on }
+
     private init() {
         wantsSingleIcon = UserDefaults.standard.bool(forKey: Self.singleIconKey)
         wanted = Set(DockItem.allCases.filter { UserDefaults.standard.bool(forKey: Self.defaultsKey(for: $0)) })
@@ -63,12 +68,18 @@ final class DockClicks {
             // The notification comes before the new answer of macOS.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { DockClicks.shared.update() }
         }
+        // For what brings BetterFinder forward without a request it sees.
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
+        ) { _ in
+            MainActor.assumeIsolated { DockClicks.shared.updateOwnIcon() }
+        }
     }
 
     func update() {
         // Last: BetterFinder only gives up its own icon once the Finder's
         // answers for it, and takes it back as soon as it does not.
-        defer { showOwnIcon(!(wantsSingleIcon && wanted.contains(.finder) && status == .on)) }
+        defer { updateOwnIcon() }
         let isAllowed = !wanted.isEmpty && AXIsProcessTrusted()
         let wantedMenus: Set<DockItem> = wantsSingleIcon && wanted.contains(.finder) ? [.finder] : []
         if !isAllowed || watched != wanted || menus != wantedMenus {
@@ -113,8 +124,12 @@ final class DockClicks {
 
     /// Without an icon, an app has no menu bar either, nor a place in the
     /// app switcher (Command-Tab): macOS ties the three together.
-    private func showOwnIcon(_ isShown: Bool) {
-        let policy: NSApplication.ActivationPolicy = isShown ? .regular : .accessory
+    ///
+    /// To call at each request from outside: macOS gives the icon back every
+    /// time something opens BetterFinder while it runs, be it a folder, "Show
+    /// in Finder" or the app itself, and has no notification for it.
+    func updateOwnIcon() {
+        let policy: NSApplication.ActivationPolicy = hidesOwnIcon ? .accessory : .regular
         guard NSApp.activationPolicy() != policy else { return }
         let wasActive = NSApp.isActive
         NSApp.setActivationPolicy(policy)
