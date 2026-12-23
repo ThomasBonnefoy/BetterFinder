@@ -4,6 +4,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 
 ## [Non publié]
 
+## [1.0.2] - 2026-12-23
+
 ### Corrigé
 - Une seule icône dans le Dock : celle de BetterFinder revenait dès qu'une autre app lui demandait d'ouvrir un dossier ou de l'« Afficher dans le Finder ».
 - Une seule icône dans le Dock : Cmd+Q pouvait quitter BetterFinder au lieu de seulement fermer ses fenêtres.
