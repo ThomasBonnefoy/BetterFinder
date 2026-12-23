@@ -117,6 +117,8 @@ struct BrowserWindow: View {
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { note in
             if let window, note.object as? NSWindow === window { registerExternalOpen() }
         }
+        // A new window is in front before it is known here.
+        .onChange(of: window) { if window?.isKeyWindow == true { registerExternalOpen() } }
         // File operations are undone from the Edit menu of this window.
         .onChange(of: undoManager, initial: true) { model.undoManager = undoManager }
         .alert(
@@ -186,7 +188,10 @@ extension BrowserWindow {
     fileprivate func registerExternalOpen() {
         ExternalOpen.register { [weak model, weak window] requests in
             guard let model else { return false }
-            let target = ExternalOpenTarget.current
+            // The last window was closed, but its model can still open others.
+            // Bringing it back would show it empty, next to the new tab.
+            let isClosed = window.map { !$0.isVisible && !$0.isMiniaturized && !NSApp.isHidden } ?? false
+            let target = isClosed ? .newWindow : ExternalOpenTarget.current
             // Before the tabs open: bringing this window forward afterwards
             // would put its own tab back in front of the new ones.
             if target != .newWindow { window?.makeKeyAndOrderFront(nil) }
