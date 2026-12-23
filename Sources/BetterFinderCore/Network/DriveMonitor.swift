@@ -53,6 +53,7 @@ public final class DriveMonitor {
     @ObservationIgnored private var timerTask: Task<Void, Never>?
     @ObservationIgnored private var scheduledRefresh: Task<Void, Never>?
     @ObservationIgnored private var refreshGeneration = 0
+    @ObservationIgnored private var latestRefresh: Task<Void, Never>?
     @ObservationIgnored private var connecting: Set<UUID> = []
     /// Drives that must not be mounted automatically until they have gone
     /// offline again: already tried, or disconnected by the user.
@@ -204,9 +205,17 @@ public final class DriveMonitor {
     }
 
     /// Probes every server and reads the mount table, then updates statuses.
+    /// When a newer refresh starts meanwhile, returns once that one is done:
+    /// the caller can always rely on the statuses it reads next.
     public func refresh() async {
         refreshGeneration += 1
         let generation = refreshGeneration
+        let refresh = Task { await performRefresh(generation) }
+        latestRefresh = refresh
+        await refresh.value
+    }
+
+    private func performRefresh(_ generation: Int) async {
         let probe = self.probe
         let targets = drives.map { (id: $0.id, host: $0.host, port: $0.port) }
 
@@ -222,8 +231,12 @@ public final class DriveMonitor {
             }
             return results
         }
-        // A newer refresh started meanwhile: let it have the last word.
-        guard generation == refreshGeneration else { return }
+        // A newer refresh started meanwhile: let it have the last word. A
+        // refresh only ever waits for a newer one, so they cannot deadlock.
+        guard generation == refreshGeneration else {
+            await latestRefresh?.value
+            return
+        }
 
         let entries = mountTable()
         for drive in drives {

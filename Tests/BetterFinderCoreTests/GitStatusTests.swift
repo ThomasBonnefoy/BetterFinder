@@ -103,10 +103,14 @@ import Testing
 }
 
 @Suite struct GitReaderTests {
+    /// Runs Git without the maintenance a commit starts in the background. It
+    /// outlives the commit, and now and then (when the new commit's id starts
+    /// with "17", which Git samples to count its objects) it repacks the
+    /// repository, running the `core.fsmonitor` command a test has set since.
     private func git(_ arguments: [String], in folder: URL) throws {
         let process = Process()
         process.executableURL = try #require(GitReader.executable)
-        process.arguments = ["-C", folder.path] + arguments
+        process.arguments = ["-c", "maintenance.auto=false", "-C", folder.path] + arguments
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
         try process.run()
