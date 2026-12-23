@@ -5,6 +5,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 ## [Non publié]
 
 ### Corrigé
+- Lecteurs réseau : cliquer sur un lecteur joignable pouvait ne rien faire quand une autre vérification des lecteurs démarrait au même moment.
 - Dépôt Git : un changement de branche fait ailleurs juste au moment où le dossier s'ouvrait pouvait passer inaperçu, et l'ancienne branche restait affichée.
 
 ## [1.0.0] - 2026-12-23
