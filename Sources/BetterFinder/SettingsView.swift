@@ -39,6 +39,28 @@ enum AppSettings {
     }
 }
 
+/// Where a place asked for by another app ("Show in Finder", a folder dropped
+/// on the Dock icon...) is shown when BetterFinder already has a window.
+enum ExternalOpenTarget: String, CaseIterable {
+    case currentTab
+    case newTab
+    case newWindow
+
+    static let defaultsKey = "ExternalOpenTarget"
+
+    static var current: ExternalOpenTarget {
+        UserDefaults.standard.string(forKey: defaultsKey).flatMap(Self.init) ?? .newTab
+    }
+
+    var title: String {
+        switch self {
+        case .currentTab: "Dans l'onglet affiché"
+        case .newTab: "Dans un nouvel onglet"
+        case .newWindow: "Dans une nouvelle fenêtre"
+        }
+    }
+}
+
 /// The version of the app, as written in its Info.plist by `bundle.sh`.
 enum AppVersion {
     static var text: String {
@@ -59,6 +81,7 @@ struct SettingsView: View {
     @AppStorage(SidebarSettings.followsLocationKey) private var sidebarFollowsLocation = false
     @AppStorage(AppSettings.showsGitInfoKey) private var showsGitInfo = true
     @AppStorage(TerminalLauncher.preferenceKey) private var terminal = ""
+    @AppStorage(ExternalOpenTarget.defaultsKey) private var externalOpenTarget = ExternalOpenTarget.newTab
     @State private var finderState = DefaultFileViewer.state
     @State private var finderError: String?
     @State private var choosesServices = false
@@ -121,7 +144,7 @@ struct SettingsView: View {
     private var integration: some View {
         Form {
             Section("Finder") {
-                Toggle("Ouvrir les dossiers avec BetterFinder à la place du Finder", isOn: finderToggle)
+                Toggle("Utiliser BetterFinder à la place du Finder", isOn: finderToggle)
                 Text(finderCaption)
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -129,6 +152,11 @@ struct SettingsView: View {
                     Text(finderError)
                         .font(.caption)
                         .foregroundStyle(.red)
+                }
+                Picker("Afficher ce que demande une autre app", selection: $externalOpenTarget) {
+                    ForEach(ExternalOpenTarget.allCases, id: \.self) { target in
+                        Text(target.title).tag(target)
+                    }
                 }
             }
             Section("Terminal") {
@@ -152,7 +180,7 @@ struct SettingsView: View {
 
 extension SettingsView {
     /// On as soon as one of the two system settings names BetterFinder, so
-    /// that a half-done change can be completed or undone.
+    /// that a half-done change can be undone.
     private var finderToggle: Binding<Bool> {
         Binding(
             get: { finderState != .off },
@@ -176,10 +204,14 @@ extension SettingsView {
 
     private var finderCaption: String {
         switch finderState {
-        case .on, .off:
-            return "Double-clic sur un dossier dans une autre app, « open dossier » et « Afficher dans le Finder » ouvrent BetterFinder. Le Finder reste lancé pour le Bureau, le Dock, la corbeille et les boîtes Ouvrir et Enregistrer : macOS ne permet pas de le remplacer. Décocher rend la main au Finder."
-        case .partial:
-            return "Réglage incomplet : seul l'un des deux réglages du système désigne BetterFinder. Cochez pour finir, décochez pour tout rendre au Finder."
+        case .off:
+            return "« Afficher dans le Finder », dans les autres apps, ouvrira BetterFinder. Les dossiers ouverts directement (double-clic, « open dossier ») aussi, si votre version de macOS le permet : macOS 27 les réserve au Finder."
+        case .on:
+            return "« Afficher dans le Finder », le double-clic sur un dossier dans une autre app et « open dossier » ouvrent BetterFinder. Le Finder reste lancé pour le Bureau, le Dock, la corbeille et les boîtes Ouvrir et Enregistrer."
+        case .revealOnly:
+            return "« Afficher dans le Finder », dans les autres apps, ouvre BetterFinder. Les dossiers ouverts directement (double-clic sur le Bureau, « open dossier ») restent au Finder : macOS refuse de changer leur app par défaut. Pour ceux-là : glissez le dossier sur l'icône de BetterFinder, ou « Ouvrir avec »."
+        case .foldersOnly:
+            return "Réglage incomplet : les dossiers s'ouvrent dans BetterFinder, mais pas « Afficher dans le Finder ». Décochez puis recochez pour finir."
         }
     }
 

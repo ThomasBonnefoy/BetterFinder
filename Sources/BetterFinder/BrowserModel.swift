@@ -105,6 +105,9 @@ final class BrowserModel {
     /// window.
     @ObservationIgnored var tabOpener: (@MainActor (BrowserLocation, URL?) -> Void)?
 
+    /// Same as `tabOpener`, for a window of its own.
+    @ObservationIgnored var windowOpener: (@MainActor (BrowserLocation, URL?) -> Void)?
+
     @ObservationIgnored private var allItems: [FileItem] = []
     @ObservationIgnored private var searchItems: [FileItem] = []
     @ObservationIgnored private var searchTask: Task<Void, Never>?
@@ -229,6 +232,26 @@ final class BrowserModel {
     /// Shows what another app asked for (a folder, or an item in its folder).
     func show(_ request: OpenRequest) {
         navigate(to: request.folder, selecting: request.item.map(Self.normalized))
+    }
+
+    /// Shows what other apps asked for, where the settings say. Only one place
+    /// fits in the current tab: the others get tabs.
+    func show(_ requests: [OpenRequest], in target: ExternalOpenTarget) {
+        var rest = requests[...]
+        switch target {
+        case .newWindow:
+            for request in rest {
+                windowOpener?(.folder(Self.normalized(request.folder)), request.item.map(Self.normalized))
+            }
+            return
+        case .currentTab:
+            if let first = rest.popFirst() { show(first) }
+        case .newTab:
+            if isUntouched, let first = rest.popFirst() { show(first) }
+        }
+        for request in rest {
+            openInNewTab(request.folder, selecting: request.item)
+        }
     }
 
     // MARK: - Tabs

@@ -4,6 +4,15 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 
 ## [Non publié]
 
+## [0.36.0] - 2026-12-23
+
+### Ajouté
+- Réglages, « Intégration » : choisir où s'affiche ce que demande une autre app (« Afficher dans le Finder », dossier glissé sur l'icône du Dock) : dans l'onglet affiché, dans un nouvel onglet (comme avant) ou dans une nouvelle fenêtre.
+
+### Corrigé
+- Réglages, « Intégration » : la case pour utiliser BetterFinder à la place du Finder n'avait aucun effet sur macOS 27, qui refuse de changer l'app par défaut des dossiers. « Afficher dans le Finder » ouvre maintenant bien BetterFinder, et le réglage dit ce qui reste au Finder (double-clic sur un dossier, `open <dossier>`).
+- « Afficher dans le Finder » depuis une autre app : quand BetterFinder était déjà ouvert, le dossier demandé s'ouvrait dans un onglet resté derrière l'onglet affiché. Il passe maintenant devant.
+
 ## [0.35.0] - 2026-12-23
 
 ### Ajouté
