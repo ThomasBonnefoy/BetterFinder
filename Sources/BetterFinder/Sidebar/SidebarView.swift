@@ -38,6 +38,7 @@ struct SidebarView: View {
             }
         }
         .listStyle(.sidebar)
+        .animation(Motion.sidebar, value: arrangement)
         .onChange(of: model.currentURL, initial: true) { revealCurrentFolder() }
         .onChange(of: followsLocation) { revealCurrentFolder() }
         // A volume or a drive just showed up: the current folder may be on it.
@@ -59,13 +60,33 @@ struct SidebarView: View {
             ),
             presenting: driveToRemove
         ) { drive in
-            Button("Retirer", role: .destructive) {
-                withAnimation(Motion.sidebar) { driveMonitor.remove(drive.id) }
-            }
+            Button("Retirer", role: .destructive) { driveMonitor.remove(drive.id) }
             Button("Annuler", role: .cancel) {}
         } message: { _ in
             Text("Le lecteur n'est pas effacé : seul son raccourci disparaît. Vous pourrez l'ajouter à nouveau.")
         }
+    }
+
+    /// What makes rows appear, go away or change place: they then slide.
+    ///
+    /// The list must be told so. It ignores `withAnimation`, and its rows
+    /// would jump.
+    private struct Arrangement: Equatable {
+        let order: String
+        let favorites: [URL]
+        let drives: [UUID]
+        let volumeChanges: Int
+        let treeChanges: Int
+    }
+
+    private var arrangement: Arrangement {
+        Arrangement(
+            order: savedSectionOrder,
+            favorites: favoriteStore.urls,
+            drives: driveMonitor.drives.map(\.id),
+            volumeChanges: volumeStore.changes,
+            treeChanges: model.sidebarTree.changes
+        )
     }
 
     // MARK: - Sections
@@ -319,7 +340,7 @@ struct SidebarView: View {
 
     private func revealCurrentFolder() {
         guard followsLocation, model.displayedDriveID == nil, let current = model.currentURL else { return }
-        withAnimation(Motion.sidebar) { model.sidebarTree.reveal(current, roots: treeRoots) }
+        model.sidebarTree.reveal(current, roots: treeRoots)
     }
 
     // MARK: - Selection
@@ -455,7 +476,7 @@ extension View {
         func change(_ edit: (inout SidebarSectionOrder) -> Void) {
             var updated = SidebarSectionOrder(saved.wrappedValue)
             edit(&updated)
-            withAnimation(Motion.sidebar) { saved.wrappedValue = updated.saved }
+            saved.wrappedValue = updated.saved
         }
         return draggable(SidebarSettings.sectionPayload(section))
             .sidebarDrop(onFiles: onFiles) { texts, _ in

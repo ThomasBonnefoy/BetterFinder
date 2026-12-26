@@ -409,7 +409,8 @@ final class FileIconsCoordinator: NSObject, NSCollectionViewDataSource, NSCollec
         defer { isSyncing = false }
 
         folder = state.folder
-        let slides = changePolicy.slides(to: state, folderChanged: folderChanged, handledRename: handledRenameRequest)
+        let isSameList = changePolicy.isSameList(state, folderChanged: folderChanged)
+        changePolicy.didShow(state)
         let looksChanged = state.cutURLs != cutURLs || state.isLocalVolume != isLocalVolume
             || state.gitStates != gitStates || state.showsExtensions != showsExtensions
         cutURLs = state.cutURLs
@@ -417,8 +418,8 @@ final class FileIconsCoordinator: NSObject, NSCollectionViewDataSource, NSCollec
         showsExtensions = state.showsExtensions
         isLocalVolume = state.isLocalVolume
         if state.items != items {
-            if slides, let changes = ListChanges(from: items, to: state.items), changes.count <= Motion.mostFiles {
-                slide(changes, to: state.items, in: collection)
+            if isSameList, let changes = ListChanges(from: items, to: state.items), changes.count <= Motion.mostFiles {
+                move(changes, to: state.items, in: collection)
                 if looksChanged { refreshIcons(of: collection) }
             } else {
                 items = state.items
@@ -460,23 +461,22 @@ final class FileIconsCoordinator: NSObject, NSCollectionViewDataSource, NSCollec
     /// Name of the file at a position, for the tests.
     func name(at index: Int) -> String { items.indices.contains(index) ? items[index].name : "?" }
 
-    /// Moves the icons to their new places.
-    private func slide(_ changes: ListChanges, to newItems: [FileItem], in collection: NSCollectionView) {
+    /// Gives the icons their new places, at once like in the Finder. The ones
+    /// that stay are kept: drawn again, they would blink.
+    private func move(_ changes: ListChanges, to newItems: [FileItem], in collection: NSCollectionView) {
         func paths(_ indices: [Int]) -> Set<IndexPath> { Set(indices.map { IndexPath(item: $0, section: 0) }) }
         if changes.count == 0 {
             items = newItems
         } else {
             // The grid must have counted the old icons before they change.
             _ = collection.numberOfItems(inSection: 0)
-            Motion.animate(Motion.files) {
-                collection.animator().performBatchUpdates {
-                    self.items = newItems
-                    collection.deleteItems(at: paths(changes.removed))
-                    collection.insertItems(at: paths(changes.inserted))
-                    for move in changes.moved {
-                        collection.moveItem(
-                            at: IndexPath(item: move.from, section: 0), to: IndexPath(item: move.to, section: 0))
-                    }
+            collection.performBatchUpdates {
+                self.items = newItems
+                collection.deleteItems(at: paths(changes.removed))
+                collection.insertItems(at: paths(changes.inserted))
+                for move in changes.moved {
+                    collection.moveItem(
+                        at: IndexPath(item: move.from, section: 0), to: IndexPath(item: move.to, section: 0))
                 }
             }
         }

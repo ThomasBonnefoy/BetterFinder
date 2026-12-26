@@ -1,7 +1,6 @@
 import AppKit
 import BetterFinderCore
 import Observation
-import SwiftUI
 
 extension VolumeStore {
     /// Mounted volumes, minus the ones already listed as network drives.
@@ -25,6 +24,8 @@ extension VolumeInfo {
 @Observable
 final class VolumeStore {
     private(set) var volumes: [VolumeInfo] = []
+    /// Counts the disks that came and went since the launch.
+    private(set) var changes = 0
 
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
 
@@ -51,7 +52,8 @@ final class VolumeStore {
             Task { @MainActor in
                 guard let self, list != self.volumes else { return }
                 // The first list is not news.
-                withAnimation(self.volumes.isEmpty ? nil : Motion.sidebar) { self.volumes = list }
+                if !self.volumes.isEmpty { self.changes += 1 }
+                self.volumes = list
             }
         }
     }

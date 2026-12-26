@@ -1,7 +1,6 @@
 import BetterFinderCore
 import Foundation
 import Observation
-import SwiftUI
 
 /// The folder tree of one window's sidebar: which rows are unfolded, and the
 /// sub-folders read so far. Folders are read when their row is unfolded.
@@ -13,6 +12,8 @@ final class SidebarTreeModel {
     static let shared = SidebarTreeModel()
 
     private(set) var tree = FolderTree()
+    /// Counts the times rows appeared or went away.
+    private(set) var changes = 0
     /// Folders being read.
     private(set) var loading: Set<URL> = []
 
@@ -41,6 +42,7 @@ final class SidebarTreeModel {
     // MARK: - Unfolding
 
     func setExpanded(_ node: FolderTreeNode, _ isExpanded: Bool) {
+        if tree.isExpanded(node) != isExpanded { changes += 1 }
         tree.setExpanded(node, isExpanded)
         if isExpanded {
             // Known content is shown right away, and checked again.
@@ -48,8 +50,21 @@ final class SidebarTreeModel {
         }
     }
 
+    /// Unfolds a row the user asked for. Its folder is read first when that is
+    /// quick: the list only slides rows it knows as it unfolds. Otherwise the
+    /// row unfolds on "Chargement…".
+    func unfold(_ node: FolderTreeNode) {
+        if tree.subfolders(of: node.url, showHidden: true) == nil, !isUnreachable(node.url),
+           let listing = DirectoryLoader.load(node.url, within: Motion.unfoldingWait) {
+            tree.setContent(listing.items.map(BrowserModel.normalized), of: node.url)
+        }
+        setExpanded(node, true)
+    }
+
     /// Unfolds the tree down to a folder ("Expand to open folder" in Explorer).
     func reveal(_ url: URL, roots: [URL]) {
+        let unfolded = tree.expanded.count
+        defer { if tree.expanded.count != unfolded { changes += 1 } }
         for folder in tree.reveal(url, roots: roots)
         where tree.subfolders(of: folder, showHidden: true) == nil {
             load(folder)
@@ -65,8 +80,11 @@ final class SidebarTreeModel {
 
     /// The rows below an unfolded folder slide to make room, or close up.
     private func setContent(_ items: [FileItem], of folder: URL) {
-        let isUnfolded = tree.expandedFolders.contains(folder)
-        withAnimation(isUnfolded ? Motion.sidebar : nil) { tree.setContent(items, of: folder) }
+        let old = tree.subfolders(of: folder, showHidden: true)
+        tree.setContent(items, of: folder)
+        if tree.expandedFolders.contains(folder), old != tree.subfolders(of: folder, showHidden: true) {
+            changes += 1
+        }
     }
 
     /// Reads again every unfolded folder, and forgets the others.

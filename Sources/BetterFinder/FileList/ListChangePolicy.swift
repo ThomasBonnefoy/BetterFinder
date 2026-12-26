@@ -1,7 +1,7 @@
 import BetterFinderCore
 import Foundation
 
-/// Decides, for the details list and the icons alike, when the files slide to
+/// Decides, for the details list and the icons alike, when the files move to
 /// their new places and when the page is simply drawn again.
 @MainActor
 struct ListChangePolicy {
@@ -10,7 +10,7 @@ struct ListChangePolicy {
 
     /// Ends the wait for a folder that is slow to read.
     private let timer = HoldTimer()
-    /// The first content of a folder just opened does not slide in.
+    /// The first content of a folder just opened is another list.
     private var awaitsContent = true
     private var showedSearch = false
 
@@ -33,17 +33,16 @@ struct ListChangePolicy {
         return true
     }
 
-    /// Whether the items of `state` slide into place.
-    mutating func slides(to state: FileTableView.State, folderChanged: Bool, handledRename: Int?) -> Bool {
-        defer {
-            awaitsContent = state.isLoading
-            showedSearch = state.isSearching
-        }
-        // A new folder is named at once: its row must not be on the move.
-        let startsRename = state.renameRequest.map { $0.id != handledRename } ?? false
-        return !folderChanged && !awaitsContent && !state.isLoading
-            && !state.isSearching && !showedSearch
-            && !startsRename && !Motion.isReduced
+    /// Whether the items of `state` are the list already shown, a little
+    /// changed: its files can then move instead of being drawn again.
+    func isSameList(_ state: FileTableView.State, folderChanged: Bool) -> Bool {
+        !folderChanged && !awaitsContent && !state.isLoading && !state.isSearching && !showedSearch
+    }
+
+    /// The list now shows `state`.
+    mutating func didShow(_ state: FileTableView.State) {
+        awaitsContent = state.isLoading
+        showedSearch = state.isSearching
     }
 }
 

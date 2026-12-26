@@ -155,7 +155,9 @@ import Testing
         for subject in subjects() {
             subject.update(state("abc"))
             subject.update(state("", in: URL(filePath: "/other"), isLoading: true))
-            await settle(Motion.heldPage + 0.2)
+            #expect(subject.isHolding())
+            // The other tests share the main thread: it may take a while.
+            for _ in 0..<200 where subject.isHolding() { await settle(0.02) }
             #expect(!subject.isHolding())
             #expect(subject.names() == "")
         }

@@ -205,7 +205,7 @@ private struct BrowserContent: View {
             NavigationStack {
                 DriveEditorSheet(request: request) { drive in
                     if request.existing == nil {
-                        withAnimation(Motion.sidebar) { driveMonitor.add(drive) }
+                        driveMonitor.add(drive)
                         model.openDrive(drive.id)
                     } else {
                         driveMonitor.update(drive)

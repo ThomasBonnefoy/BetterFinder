@@ -16,6 +16,9 @@ final class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDe
     private var cutURLs: Set<URL> = []
     private var gitStates: [String: GitFileState] = [:]
     private var showsExtensions = true
+    /// The order the rows are in. The table's own changes as soon as a column
+    /// title is clicked, before the rows.
+    private var sort: FileSort?
     private var focusRequests = 0
     private var hasAppliedFirstState = false
     private var handledRenameRequest: Int?
@@ -28,6 +31,8 @@ final class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDe
     /// Last state received. While a name is being edited the table is left
     /// alone (reloading it would close the editor); this is applied after.
     private var latestState: FileTableView.State?
+    /// True between a change of the files and the start of their movement.
+    private var isSlideScheduled = false
     /// What decides whether the next items slide into place.
     private var changePolicy = ListChangePolicy()
     /// True while the table still shows the folder one just left. It then
@@ -83,8 +88,30 @@ final class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDe
 
     func update(_ state: FileTableView.State) {
         latestState = state
-        guard renamingURL == nil else { return }
-        apply(state)
+        guard renamingURL == nil, !isSlideScheduled else { return }
+        guard slides(to: state), state.items != items else {
+            apply(state)
+            return
+        }
+        // The window draws the rest of this change first, toolbar included.
+        // Started now, the movement would be half over by its first image.
+        isSlideScheduled = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.isSlideScheduled = false
+            if self.renamingURL == nil, let latest = self.latestState { self.apply(latest) }
+        }
+    }
+
+    /// Whether the rows slide to the places they have in `state`, like in the
+    /// Finder's list.
+    private func slides(to state: FileTableView.State) -> Bool {
+        changePolicy.isSameList(state, folderChanged: state.folder != folder)
+            // Sorted another way, the Finder's list changes at once.
+            && state.sort == sort
+            // A new folder is named at once: its row must not be on the move.
+            && state.renameRequest.map { $0.id == handledRenameRequest } ?? true
+            && !Motion.isReduced
     }
 
     private func apply(_ state: FileTableView.State) {
@@ -100,8 +127,10 @@ final class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDe
         isSyncing = true
         defer { isSyncing = false }
 
+        let slides = slides(to: state)
         folder = state.folder
-        let slides = changePolicy.slides(to: state, folderChanged: folderChanged, handledRename: handledRenameRequest)
+        sort = state.sort
+        changePolicy.didShow(state)
         let looksChanged = state.cutURLs != cutURLs || state.isLocalVolume != isLocalVolume
             || state.gitStates != gitStates || state.showsExtensions != showsExtensions
         cutURLs = state.cutURLs
@@ -132,10 +161,10 @@ final class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDe
             }
         }
 
-        let key = FileColumn(sortKey: state.sort.key).rawValue
+        let sortKey = FileColumn(sortKey: state.sort.key).rawValue
         let current = table.sortDescriptors.first
-        if current?.key != key || current?.ascending != state.sort.ascending {
-            table.sortDescriptors = [NSSortDescriptor(key: key, ascending: state.sort.ascending)]
+        if current?.key != sortKey || current?.ascending != state.sort.ascending {
+            table.sortDescriptors = [NSSortDescriptor(key: sortKey, ascending: state.sort.ascending)]
         }
 
         if !hasAppliedFirstState {
@@ -167,8 +196,8 @@ final class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDe
             table.beginUpdates()
             for step in changes.steps {
                 switch step {
-                case .remove(let row): table.removeRows(at: [row], withAnimation: [.effectFade, .slideUp])
-                case .insert(let row): table.insertRows(at: [row], withAnimation: [.effectFade, .slideDown])
+                case .remove(let row): table.removeRows(at: [row], withAnimation: .slideUp)
+                case .insert(let row): table.insertRows(at: [row], withAnimation: .slideDown)
                 case .move(let from, let to): table.moveRow(at: from, to: to)
                 }
             }

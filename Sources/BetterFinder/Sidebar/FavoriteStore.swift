@@ -1,7 +1,6 @@
 import BetterFinderCore
 import Foundation
 import Observation
-import SwiftUI
 
 /// The folders the user pinned in the sidebar, shared by every window and
 /// saved after each change.
@@ -76,12 +75,12 @@ final class FavoriteStore {
         } catch {
             NSLog("BetterFinder: cannot reset the favorites: %@", error.localizedDescription)
         }
-        withAnimation(Motion.sidebar) { list = .standard() }
+        list = .standard()
     }
 
     private func change(to updated: FavoriteList) {
         guard updated != list else { return }
-        withAnimation(Motion.sidebar) { list = updated }
+        list = updated
         do {
             try file.save(updated)
         } catch {

@@ -27,7 +27,8 @@ struct FolderBranch<Row: View>: View {
                         }
                     }
                 } else {
-                    LateLoadingLabel()
+                    Text("Chargement…")
+                        .foregroundStyle(.secondary)
                 }
             } label: {
                 row
@@ -39,25 +40,13 @@ struct FolderBranch<Row: View>: View {
         Binding(
             get: { model.sidebarTree.isExpanded(node) },
             set: { isExpanded in
-                withAnimation(Motion.sidebar) { model.sidebarTree.setExpanded(node, isExpanded) }
+                if isExpanded {
+                    model.sidebarTree.unfold(node)
+                } else {
+                    model.sidebarTree.setExpanded(node, false)
+                }
             }
         )
-    }
-}
-
-/// Said below a folder that takes its time to unfold. Most are read before
-/// one could read it.
-private struct LateLoadingLabel: View {
-    @State private var isShown = false
-
-    var body: some View {
-        Text("Chargement…")
-            .foregroundStyle(.secondary)
-            .opacity(isShown ? 1 : 0)
-            .task {
-                try? await Task.sleep(for: .seconds(Motion.spinnerDelay))
-                if !Task.isCancelled { isShown = true }
-            }
     }
 }
 

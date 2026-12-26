@@ -31,16 +31,14 @@ struct FileListView: View {
             keepsPageWhileLoading: model.keepsPageWhileLoading,
             isSearching: model.isSearching
         )
-        // On top of each other: both are there while one fades into the other.
-        return ZStack {
+        return Group {
             switch model.viewMode {
             case .details:
-                FileTableView(model: model, state: state).transition(.opacity)
+                FileTableView(model: model, state: state)
             case .icons:
-                FileIconsView(model: model, state: state).transition(.opacity)
+                FileIconsView(model: model, state: state)
             }
         }
-        .animation(Motion.viewMode, value: model.viewMode)
         .overlay { placeholder }
     }
 

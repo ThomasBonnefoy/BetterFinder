@@ -64,31 +64,58 @@ extension IconLocating {
     }
 }
 
-/// The copy of an icon that grows and fades over the window.
-private final class OpeningIcon: NSImageView {
-    private static let growth: CGFloat = 3
-
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
+/// The copy of an icon that grows and fades. In a window of its own, above
+/// the others: the app that opens may already cover this one.
+@MainActor
+private enum OpeningIcon {
     static func show(_ spot: IconSpot) {
-        guard let content = spot.view.window?.contentView else { return }
-        let icon = OpeningIcon()
-        icon.image = spot.image
-        icon.imageScaling = .scaleProportionallyUpOrDown
-        icon.unregisterDraggedTypes()
-        icon.setAccessibilityElement(false)
-        let start = spot.view.convert(spot.rect, to: content)
-        icon.frame = start
-        content.addSubview(icon, positioned: .above, relativeTo: nil)
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = Motion.opening
-            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            icon.animator().frame = start.insetBy(
-                dx: -start.width * (growth - 1) / 2, dy: -start.height * (growth - 1) / 2)
-            icon.animator().alphaValue = 0
-        } completionHandler: {
-            MainActor.assumeIsolated { icon.removeFromSuperview() }
+        let start = spot.frameOnScreen
+        guard start.width > 0 else { return }
+        let extra = (Motion.openingGrowth - 1) / 2
+        let end = start.insetBy(dx: -start.width * extra, dy: -start.height * extra)
+
+        let panel = NSPanel(
+            contentRect: end, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false
+        panel.ignoresMouseEvents = true
+        panel.hidesOnDeactivate = false
+        panel.animationBehavior = .none
+        panel.level = .floating
+        panel.collectionBehavior = [.transient, .ignoresCycle]
+
+        let host = NSView(frame: NSRect(origin: .zero, size: end.size))
+        host.wantsLayer = true
+        let icon = CALayer()
+        icon.frame = host.bounds
+        icon.contentsGravity = .resizeAspect
+        // Drawn for its largest size, so that it stays sharp.
+        let scale = spot.view.window?.backingScaleFactor ?? 2
+        icon.contentsScale = scale
+        icon.contents = spot.image.layerContents(forContentsScale: scale * Motion.openingGrowth)
+        icon.opacity = 0
+        host.layer?.addSublayer(icon)
+        panel.contentView = host
+        panel.orderFrontRegardless()
+
+        let grow = CABasicAnimation(keyPath: "transform.scale")
+        grow.fromValue = 1 / Motion.openingGrowth
+        grow.toValue = 1
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = 1
+        fade.toValue = 0
+        let both = CAAnimationGroup()
+        both.animations = [grow, fade]
+        both.duration = Motion.opening
+        both.timingFunction = CAMediaTimingFunction(name: .linear)
+        CATransaction.begin()
+        CATransaction.setCompletionBlock {
+            MainActor.assumeIsolated { panel.close() }
         }
+        icon.add(both, forKey: "opening")
+        CATransaction.commit()
     }
 }
 
