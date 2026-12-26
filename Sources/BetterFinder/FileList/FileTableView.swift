@@ -21,6 +21,14 @@ struct FileTableView: NSViewRepresentable {
         var gitStates: [String: GitFileState] = [:]
         /// False when the extensions of file names are hidden.
         var showsExtensions = true
+        /// True while the folder is read: `items` is empty, for now.
+        var isLoading = false
+        /// False when the folder one leaves must go at once (see
+        /// `BrowserModel.keepsPageWhileLoading`).
+        var keepsPageWhileLoading = true
+        /// True when `items` are the results of a search. They come in by
+        /// batches: nothing slides.
+        var isSearching = false
     }
 
     let model: BrowserModel
@@ -128,6 +136,12 @@ final class FileTable: NSTableView, @preconcurrency QLPreviewPanelDataSource, @p
     /// swipe to go back or forward would not work over the list.
     override class var isCompatibleWithResponsiveScrolling: Bool { false }
 
+    /// While the table still shows the folder one just left, a click would
+    /// act on a file of that folder.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        coordinator?.isHoldingPage == true ? nil : super.hitTest(point)
+    }
+
     // MARK: Quick Look
 
     /// Shows or hides the Quick Look panel for the selected files.
@@ -169,6 +183,19 @@ final class FileTable: NSTableView, @preconcurrency QLPreviewPanelDataSource, @p
     func previewPanel(_ panel: QLPreviewPanel!, previewItemAt index: Int) -> (any QLPreviewItem)! {
         guard let items = coordinator?.model.selectedItems, items.indices.contains(index) else { return nil }
         return items[index].url as NSURL
+    }
+
+    // The panel grows out of the icon of the file, and goes back to it.
+    func previewPanel(_ panel: QLPreviewPanel!, sourceFrameOnScreenFor item: (any QLPreviewItem)!) -> NSRect {
+        coordinator?.quickLookFrame(of: item) ?? .zero
+    }
+
+    func previewPanel(
+        _ panel: QLPreviewPanel!,
+        transitionImageFor item: (any QLPreviewItem)!,
+        contentRect: UnsafeMutablePointer<NSRect>!
+    ) -> Any! {
+        coordinator?.quickLookImage(of: item)
     }
 
     /// Arrow keys typed in the panel move the selection of the list, which

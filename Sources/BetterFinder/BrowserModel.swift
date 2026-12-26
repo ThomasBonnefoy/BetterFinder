@@ -16,6 +16,10 @@ final class BrowserModel {
     /// Entries of the current folder, filtered and sorted for display.
     private(set) var items: [FileItem] = []
     private(set) var state: LoadState = .loading
+    /// Whether the list may leave the folder one comes from on screen for the
+    /// instant the next one takes to read. Not during a swipe: the page slid
+    /// away, and would slide back in.
+    @ObservationIgnored private(set) var keepsPageWhileLoading = true
     private(set) var isLocalVolume = true
     private(set) var sort = FileSort()
     private(set) var showHidden = AppSettings.showsHiddenFiles
@@ -109,6 +113,10 @@ final class BrowserModel {
     /// Opens a folder, or the computer's overview, in a new tab. Set by the
     /// window.
     @ObservationIgnored var tabOpener: (@MainActor (BrowserLocation, URL?) -> Void)?
+
+    /// Told of the files that were just opened in their app. Set by the view
+    /// that lists them.
+    @ObservationIgnored var filesOpened: (@MainActor ([URL]) -> Void)?
 
     /// Same as `tabOpener`, for a window of its own.
     @ObservationIgnored var windowOpener: (@MainActor (BrowserLocation, URL?) -> Void)?
@@ -303,7 +311,7 @@ final class BrowserModel {
         load(resetContent: true)
     }
 
-    func goBack() {
+    func goBack(bySwipe: Bool = false) {
         let left = currentURL
         guard history.goBack() != nil else { return }
         // Like Explorer: coming back selects the folder we just left.
@@ -312,12 +320,12 @@ final class BrowserModel {
         } else {
             pendingSelection = []
         }
-        load(resetContent: true)
+        load(resetContent: true, keepsPage: !bySwipe)
     }
 
-    func goForward() {
+    func goForward(bySwipe: Bool = false) {
         guard history.goForward() != nil else { return }
-        load(resetContent: true)
+        load(resetContent: true, keepsPage: !bySwipe)
     }
 
     func goUp() {
@@ -540,9 +548,11 @@ final class BrowserModel {
             navigate(to: item.url)
             return
         }
-        for item in itemsToOpen where !item.isBrowsable {
-            NSWorkspace.shared.open(item.url)
+        let files = itemsToOpen.filter { !$0.isBrowsable }.map(\.url)
+        for file in files {
+            NSWorkspace.shared.open(file)
         }
+        filesOpened?(files)
     }
 
     func openSelection() {
@@ -1308,7 +1318,8 @@ final class BrowserModel {
 
     // MARK: - Loading
 
-    private func load(resetContent: Bool) {
+    private func load(resetContent: Bool, keepsPage: Bool = true) {
+        keepsPageWhileLoading = keepsPage
         loadGeneration += 1
         let generation = loadGeneration
         // Going elsewhere ends the search.

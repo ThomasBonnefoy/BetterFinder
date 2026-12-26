@@ -9,7 +9,9 @@ struct StatusBar: View {
         HStack(spacing: 16) {
             // A drive's page and the computer's overview list no file:
             // counting items would be noise.
-            if model.displayedDriveID == nil, !model.isOnComputer, !model.accessDenied {
+            // Nothing is counted while the folder is read either: it would
+            // say "0 élément" for an instant.
+            if model.displayedDriveID == nil, !model.isOnComputer, !model.accessDenied, model.state != .loading {
                 Text(model.isSearching
                     ? Self.resultsText(model.items.count)
                     : Self.countText(model.items.count))
