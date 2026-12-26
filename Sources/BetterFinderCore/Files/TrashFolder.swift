@@ -26,11 +26,16 @@ public enum TrashFolder {
     }
 
     /// What there is to delete to empty the Trash, or an error when it cannot
-    /// be read (see `isPermissionDenied`). The `.DS_Store` file the Finder
-    /// keeps there is not counted.
+    /// be read (see `isPermissionDenied`).
     public static func contents(of trash: URL = url) async throws -> [URL] {
         let listing = try await DirectoryLoader.load(trash)
-        return listing.items.map(\.url).filter { $0.lastPathComponent != ".DS_Store" }
+        return listing.items.map(\.url).filter(fills)
+    }
+
+    /// Whether an item of the Trash makes it full, in the Dock as here. Hidden
+    /// ones do; the `.DS_Store` file the Finder keeps there does not.
+    public static func fills(_ item: URL) -> Bool {
+        item.lastPathComponent != ".DS_Store"
     }
 
     /// True when `error` says the app is not allowed to read or change

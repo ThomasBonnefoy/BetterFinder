@@ -6,6 +6,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 
 ### Corrigé
 - Chaque fenêtre ou onglet fermé restait en mémoire : BetterFinder devenait de plus en plus lent à ouvrir un dossier, jusqu'à ce qu'on le relance.
+- Corbeille : un élément masqué qui y restait n'était pas montré. BetterFinder disait « La corbeille est vide » alors que l'icône du Dock restait pleine, avec raison.
 
 ## [1.0.2] - 2026-12-23
 

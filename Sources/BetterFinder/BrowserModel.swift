@@ -1420,7 +1420,12 @@ final class BrowserModel {
 
     private func applyFilterAndSort() {
         let source = isSearching ? searchItems : allItems
-        let visible = showHidden ? source : source.filter { !$0.isHidden }
+        // Hidden items are always listed in the Trash: they keep it full in
+        // the Dock, so leaving them out would call empty a Trash that is not.
+        let listsHidden = isOnTrash
+        let visible = showHidden ? source : source.filter {
+            !$0.isHidden || (listsHidden && TrashFolder.fills($0.url))
+        }
         items = visible.sorted(by: sort)
         let urls = Set(items.map(\.url))
         if !selection.isSubset(of: urls) {

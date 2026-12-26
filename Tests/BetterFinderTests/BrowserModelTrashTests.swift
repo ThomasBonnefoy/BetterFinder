@@ -112,6 +112,23 @@ import BetterFinderCore
         #expect(!files.fileExists(atPath: fakeTrash.appending(path: "old.txt").path))
     }
 
+    /// The Dock shows a full Trash as soon as it holds a hidden item: a list
+    /// that leaves it out would call the Trash empty.
+    @Test func hiddenItemsAreAlwaysListedInTheTrash() async throws {
+        defer { cleanUp() }
+        try files.removeItem(at: fakeTrash.appending(path: "old.txt"))
+        try files.createDirectory(at: fakeTrash.appending(path: ".hidden"), withIntermediateDirectories: true)
+        try Data().write(to: folder.appending(path: ".hidden.txt"))
+
+        let model = try await model(at: fakeTrash)
+        model.setShowHidden(false)
+        #expect(model.items.map(\.url.lastPathComponent) == [".hidden"])
+
+        let other = try await self.model(at: folder)
+        other.setShowHidden(false)
+        #expect(other.items.map(\.url.lastPathComponent).sorted() == ["a.txt", "b.txt"])
+    }
+
     @Test func emptyingAnEmptyTrashSaysSo() async throws {
         defer { cleanUp() }
         try files.removeItem(at: fakeTrash.appending(path: "old.txt"))
