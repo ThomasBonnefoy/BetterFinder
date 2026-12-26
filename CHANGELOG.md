@@ -4,6 +4,9 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 
 ## [Non publié]
 
+### Corrigé
+- Barre latérale : déposer des fichiers sur un favori, ou un dossier sur le titre « Favoris », ne faisait rien.
+
 ## [1.1.0] - 2026-12-26
 
 ### Ajouté
