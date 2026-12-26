@@ -6,7 +6,7 @@ import SwiftUI
 /// Two-finger swipe sideways, anywhere in the window: back and forward in the
 /// history, like in Safari and Chrome. A swipe to the right goes back.
 ///
-/// The files follow the fingers (the sidebar stays), and an arrow comes out
+/// The files follow the fingers (the sidebar stays), and a ring comes out
 /// of the edge they uncover. When the fingers lift far enough, the page slides out and the
 /// other one slides in; otherwise it springs back into place.
 ///
@@ -49,7 +49,7 @@ struct SwipeNavigation: NSViewRepresentable {
         private var isTracking = false
         /// How far the page is moved now, in points.
         private var offset: CGFloat = 0
-        /// The arrow that shows the swipe, while it goes on.
+        /// The ring that shows the swipe, while it goes on.
         private let indicator = SwipeIndicator()
 
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
@@ -167,7 +167,7 @@ struct SwipeNavigation: NSViewRepresentable {
         // MARK: - The page follows the fingers
 
         /// Moves the page with the fingers, slower and slower as it goes,
-        /// and shows the arrow on the side it uncovers.
+        /// and shows the ring on the side it uncovers.
         private func follow() {
             guard let page else { return }
             let distance = recognizer.distance
@@ -183,10 +183,11 @@ struct SwipeNavigation: NSViewRepresentable {
             setOffset(distance > 0 ? moved : -moved)
 
             if indicator.superview !== page { indicator.attach(to: page) }
-            // The arrow does not move with the page, and stays at the edges
+            // The ring does not move with the page, and stays at the edges
             // of the files, not under the sidebar.
             indicator.frame = convert(bounds, to: page).offsetBy(dx: -offset, dy: 0)
-            indicator.update(progress: recognizer.progress, moved: abs(offset))
+            indicator.update(
+                progress: recognizer.progress, moved: abs(offset), isArmed: recognizer.armed != nil)
         }
 
         private func setOffset(_ value: CGFloat) {

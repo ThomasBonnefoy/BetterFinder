@@ -6,7 +6,7 @@ import BetterFinderCore
 /// AppKit can do well: keys, the context menu and in-place renaming.
 @MainActor
 final class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate,
-    NSTextFieldDelegate, FileListHost {
+    NSTextFieldDelegate, FileListHost, IconLocating {
     let model: BrowserModel
 
     private weak var table: FileTable?
@@ -16,6 +16,9 @@ final class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDe
     private var cutURLs: Set<URL> = []
     private var gitStates: [String: GitFileState] = [:]
     private var showsExtensions = true
+    /// The order the rows are in. The table's own changes as soon as a column
+    /// title is clicked, before the rows.
+    private var sort: FileSort?
     private var focusRequests = 0
     private var hasAppliedFirstState = false
     private var handledRenameRequest: Int?
@@ -28,6 +31,13 @@ final class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDe
     /// Last state received. While a name is being edited the table is left
     /// alone (reloading it would close the editor); this is applied after.
     private var latestState: FileTableView.State?
+    /// True between a change of the files and the start of their movement.
+    private var isSlideScheduled = false
+    /// What decides whether the next items slide into place.
+    private var changePolicy = ListChangePolicy()
+    /// True while the table still shows the folder one just left. It then
+    /// takes no click, no key and no drop.
+    var isHoldingPage: Bool { changePolicy.isHoldingPage }
 
     private var contextMenu: FileContextMenu?
 
@@ -55,12 +65,13 @@ final class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDe
         )
         self.contextMenu = contextMenu
         table.menu = contextMenu.makeMenu()
+        model.filesOpened = { [weak self] in self?.showOpening(of: $0) }
     }
 
     // MARK: - File list host
 
     var selectedFileItems: [FileItem] {
-        guard let table else { return [] }
+        guard let table, !isHoldingPage else { return [] }
         return selectedItems(in: table)
     }
 
@@ -77,28 +88,69 @@ final class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDe
 
     func update(_ state: FileTableView.State) {
         latestState = state
-        guard renamingURL == nil else { return }
-        apply(state)
+        guard renamingURL == nil, !isSlideScheduled else { return }
+        guard slides(to: state), state.items != items else {
+            apply(state)
+            return
+        }
+        // The window draws the rest of this change first, toolbar included.
+        // Started now, the movement would be half over by its first image.
+        isSlideScheduled = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.isSlideScheduled = false
+            if self.renamingURL == nil, let latest = self.latestState { self.apply(latest) }
+        }
+    }
+
+    /// Whether the rows slide to the places they have in `state`, like in the
+    /// Finder's list.
+    private func slides(to state: FileTableView.State) -> Bool {
+        changePolicy.isSameList(state, folderChanged: state.folder != folder)
+            // Sorted another way, the Finder's list changes at once.
+            && state.sort == sort
+            // A new folder is named at once: its row must not be on the move.
+            && state.renameRequest.map { $0.id == handledRenameRequest } ?? true
+            && !Motion.isReduced
     }
 
     private func apply(_ state: FileTableView.State) {
         guard let table else { return }
+        let folderChanged = state.folder != folder
+        let holds = changePolicy.holdsPage(for: state, folderChanged: folderChanged, isEmpty: items.isEmpty) {
+            [weak self] in
+            // Slow folder: the page empties after all.
+            guard let self, let latest = self.latestState, self.renamingURL == nil else { return }
+            self.apply(latest)
+        }
+        guard !holds else { return }
         isSyncing = true
         defer { isSyncing = false }
 
-        let folderChanged = state.folder != folder
+        let slides = slides(to: state)
         folder = state.folder
-        if state.items != items || state.cutURLs != cutURLs || state.isLocalVolume != isLocalVolume
-            || state.gitStates != gitStates || state.showsExtensions != showsExtensions {
+        sort = state.sort
+        changePolicy.didShow(state)
+        let looksChanged = state.cutURLs != cutURLs || state.isLocalVolume != isLocalVolume
+            || state.gitStates != gitStates || state.showsExtensions != showsExtensions
+        cutURLs = state.cutURLs
+        gitStates = state.gitStates
+        showsExtensions = state.showsExtensions
+        isLocalVolume = state.isLocalVolume
+        if state.items != items {
+            let old = items
             items = state.items
-            cutURLs = state.cutURLs
-            gitStates = state.gitStates
-            showsExtensions = state.showsExtensions
-            isLocalVolume = state.isLocalVolume
-            table.reloadData()
+            if slides, let changes = ListChanges(from: old, to: items), changes.count <= Motion.mostFiles {
+                slide(changes, in: table)
+                if looksChanged { refreshRows(of: table) }
+            } else {
+                table.reloadData()
+            }
+        } else if looksChanged {
+            refreshRows(of: table)
         }
         if folderChanged, !items.isEmpty {
-            table.scrollRowToVisible(0)
+            table.enclosingScrollView?.scrollToTop()
         }
 
         let wanted = IndexSet(items.indices.filter { state.selection.contains(items[$0].url) })
@@ -109,10 +161,10 @@ final class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDe
             }
         }
 
-        let key = FileColumn(sortKey: state.sort.key).rawValue
+        let sortKey = FileColumn(sortKey: state.sort.key).rawValue
         let current = table.sortDescriptors.first
-        if current?.key != key || current?.ascending != state.sort.ascending {
-            table.sortDescriptors = [NSSortDescriptor(key: key, ascending: state.sort.ascending)]
+        if current?.key != sortKey || current?.ascending != state.sort.ascending {
+            table.sortDescriptors = [NSSortDescriptor(key: sortKey, ascending: state.sort.ascending)]
         }
 
         if !hasAppliedFirstState {
@@ -133,6 +185,52 @@ final class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDe
                 self?.beginRename(of: request.url)
             }
         }
+    }
+
+    /// Name of the file at a position, for the tests.
+    func name(at index: Int) -> String { items.indices.contains(index) ? items[index].name : "?" }
+
+    /// Moves the rows to their new places.
+    private func slide(_ changes: ListChanges, in table: NSTableView) {
+        Motion.animate(changes.count == 0 ? 0 : Motion.files) {
+            table.beginUpdates()
+            for step in changes.steps {
+                switch step {
+                case .remove(let row): table.removeRows(at: [row], withAnimation: .slideUp)
+                case .insert(let row): table.insertRows(at: [row], withAnimation: .slideDown)
+                case .move(let from, let to): table.moveRow(at: from, to: to)
+                }
+            }
+            table.endUpdates()
+        }
+        for row in changes.updated { refreshRow(row, of: table) }
+    }
+
+    /// Draws again what the rows on screen say, without replacing them: they
+    /// would blink, and lose the thumbnails already made.
+    private func refreshRows(of table: NSTableView) {
+        table.enumerateAvailableRowViews { _, row in
+            self.refreshRow(row, of: table)
+        }
+    }
+
+    private func refreshRow(_ row: Int, of table: NSTableView) {
+        guard items.indices.contains(row) else { return }
+        for column in 0..<table.numberOfColumns {
+            (table.view(atColumn: column, row: row, makeIfNecessary: false) as? FileCellView).map {
+                configure($0, with: items[row])
+            }
+        }
+    }
+
+    private func configure(_ cell: FileCellView, with item: FileItem) {
+        cell.configure(
+            with: item,
+            isLocalVolume: isLocalVolume,
+            isCut: cutURLs.contains(item.url),
+            gitState: gitStates[item.url.path],
+            showsExtension: showsExtensions
+        )
     }
 
     private func takeFocus(fittingColumns: Bool) {
@@ -164,14 +262,7 @@ final class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDe
 
         let cell = tableView.makeView(withIdentifier: tableColumn.identifier, owner: nil) as? FileCellView
             ?? FileCellView(column: column)
-        let item = items[row]
-        cell.configure(
-            with: item,
-            isLocalVolume: isLocalVolume,
-            isCut: cutURLs.contains(item.url),
-            gitState: gitStates[item.url.path],
-            showsExtension: showsExtensions
-        )
+        configure(cell, with: items[row])
         return cell
     }
 
@@ -227,7 +318,8 @@ final class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDe
         proposedRow row: Int,
         proposedDropOperation operation: NSTableView.DropOperation
     ) -> NSDragOperation {
-        guard let target = dropTarget(row: row, operation: operation),
+        guard !isHoldingPage,
+              let target = dropTarget(row: row, operation: operation),
               let mode = BrowserModel.dropMode(for: droppedURLs(info), into: target)
         else { return [] }
         // Highlight the folder under the pointer, else the whole list.
@@ -245,7 +337,7 @@ final class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDe
         row: Int,
         dropOperation operation: NSTableView.DropOperation
     ) -> Bool {
-        guard let target = dropTarget(row: row, operation: operation) else { return false }
+        guard !isHoldingPage, let target = dropTarget(row: row, operation: operation) else { return false }
         return model.drop(droppedURLs(info), into: target)
     }
 
@@ -276,7 +368,14 @@ final class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDe
     // MARK: - Keyboard
 
     func handleKey(_ event: NSEvent) -> Bool {
-        FileListKeys.handle(event, host: self)
+        FileListKeys.handle(event, host: self) || isHoldingPage
+    }
+
+    func iconSpot(of url: URL) -> IconSpot? {
+        guard let table, let row = items.firstIndex(where: { $0.url == url }) else { return nil }
+        let column = table.column(withIdentifier: FileColumn.name.identifier)
+        guard column >= 0 else { return nil }
+        return IconSpot((table.view(atColumn: column, row: row, makeIfNecessary: false) as? FileCellView)?.imageView)
     }
 
     // MARK: - Renaming in place
@@ -307,7 +406,6 @@ final class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDe
             finishRename(field)
             return
         }
-        // Like Explorer: select the name, leave the extension alone.
         // Like Explorer: select the name, leave the extension alone.
         let base = showsExtensions ? FileNaming.split(name, isDirectory: item.isBrowsable).base : name
         field.currentEditor()?.selectedRange = NSRange(location: 0, length: (base as NSString).length)

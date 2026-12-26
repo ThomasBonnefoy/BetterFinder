@@ -50,6 +50,11 @@ final class FileCollectionView: NSCollectionView, NSUserInterfaceValidations, @p
     /// the two-finger swipe over the icons.
     override class var isCompatibleWithResponsiveScrolling: Bool { false }
 
+    /// See `FileTable`: nothing to click in the folder one just left.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        coordinator?.isHoldingPage == true ? nil : super.hitTest(point)
+    }
+
     override var acceptsFirstResponder: Bool { true }
 
     override func keyDown(with event: NSEvent) {
@@ -151,6 +156,19 @@ final class FileCollectionView: NSCollectionView, NSUserInterfaceValidations, @p
         return items[index].url as NSURL
     }
 
+    // The panel grows out of the icon of the file, and goes back to it.
+    func previewPanel(_ panel: QLPreviewPanel!, sourceFrameOnScreenFor item: (any QLPreviewItem)!) -> NSRect {
+        coordinator?.quickLookFrame(of: item) ?? .zero
+    }
+
+    func previewPanel(
+        _ panel: QLPreviewPanel!,
+        transitionImageFor item: (any QLPreviewItem)!,
+        contentRect: UnsafeMutablePointer<NSRect>!
+    ) -> Any! {
+        coordinator?.quickLookImage(of: item)
+    }
+
     func previewPanel(_ panel: QLPreviewPanel!, handle event: NSEvent!) -> Bool {
         guard event.type == .keyDown, [123, 124, 125, 126].contains(event.keyCode) else { return false }
         keyDown(with: event)
@@ -229,6 +247,7 @@ final class FileIconItem: NSCollectionViewItem {
 
     /// The text field of the name, for in-place renaming.
     var nameField: NSTextField { label }
+    var iconView: NSImageView { icon }
 
     @MainActor
     func configure(with item: FileItem, isLocalVolume: Bool, isCut: Bool, gitState: GitFileState? = nil, showsExtension: Bool = true) {
@@ -324,7 +343,7 @@ private final class ClickableView: NSView {
 /// SwiftUI state in both directions, like the table's coordinator.
 @MainActor
 final class FileIconsCoordinator: NSObject, NSCollectionViewDataSource, NSCollectionViewDelegate,
-    NSTextFieldDelegate, FileListHost {
+    NSTextFieldDelegate, FileListHost, IconLocating {
     let model: BrowserModel
 
     private weak var collection: FileCollectionView?
@@ -340,6 +359,9 @@ final class FileIconsCoordinator: NSObject, NSCollectionViewDataSource, NSCollec
     private var isSyncing = false
     private var renamingURL: URL?
     private var latestState: FileTableView.State?
+    /// See `FileTableCoordinator`.
+    private var changePolicy = ListChangePolicy()
+    var isHoldingPage: Bool { changePolicy.isHoldingPage }
     private var contextMenu: FileContextMenu?
 
     init(model: BrowserModel) {
@@ -363,6 +385,7 @@ final class FileIconsCoordinator: NSObject, NSCollectionViewDataSource, NSCollec
         )
         self.contextMenu = contextMenu
         collection.menu = contextMenu.makeMenu()
+        model.filesOpened = { [weak self] in self?.showOpening(of: $0) }
     }
 
     // MARK: State from SwiftUI
@@ -375,22 +398,38 @@ final class FileIconsCoordinator: NSObject, NSCollectionViewDataSource, NSCollec
 
     private func apply(_ state: FileTableView.State) {
         guard let collection else { return }
+        let folderChanged = state.folder != folder
+        let holds = changePolicy.holdsPage(for: state, folderChanged: folderChanged, isEmpty: items.isEmpty) {
+            [weak self] in
+            guard let self, let latest = self.latestState, self.renamingURL == nil else { return }
+            self.apply(latest)
+        }
+        guard !holds else { return }
         isSyncing = true
         defer { isSyncing = false }
 
-        let folderChanged = state.folder != folder
         folder = state.folder
-        if state.items != items || state.cutURLs != cutURLs || state.isLocalVolume != isLocalVolume
-            || state.gitStates != gitStates || state.showsExtensions != showsExtensions {
-            items = state.items
-            cutURLs = state.cutURLs
-            gitStates = state.gitStates
-            showsExtensions = state.showsExtensions
-            isLocalVolume = state.isLocalVolume
-            collection.reloadData()
+        let isSameList = changePolicy.isSameList(state, folderChanged: folderChanged)
+        changePolicy.didShow(state)
+        let looksChanged = state.cutURLs != cutURLs || state.isLocalVolume != isLocalVolume
+            || state.gitStates != gitStates || state.showsExtensions != showsExtensions
+        cutURLs = state.cutURLs
+        gitStates = state.gitStates
+        showsExtensions = state.showsExtensions
+        isLocalVolume = state.isLocalVolume
+        if state.items != items {
+            if isSameList, let changes = ListChanges(from: items, to: state.items), changes.count <= Motion.mostFiles {
+                move(changes, to: state.items, in: collection)
+                if looksChanged { refreshIcons(of: collection) }
+            } else {
+                items = state.items
+                collection.reloadData()
+            }
+        } else if looksChanged {
+            refreshIcons(of: collection)
         }
         if folderChanged, !items.isEmpty {
-            collection.scrollToItems(at: [IndexPath(item: 0, section: 0)], scrollPosition: .top)
+            collection.enclosingScrollView?.scrollToTop()
         }
 
         let wanted = Set(items.indices.filter { state.selection.contains(items[$0].url) }.map { IndexPath(item: $0, section: 0) })
@@ -419,6 +458,64 @@ final class FileIconsCoordinator: NSObject, NSCollectionViewDataSource, NSCollec
         }
     }
 
+    /// Name of the file at a position, for the tests.
+    func name(at index: Int) -> String { items.indices.contains(index) ? items[index].name : "?" }
+
+    /// Gives the icons their new places, at once like in the Finder. The ones
+    /// that stay are kept: drawn again, they would blink.
+    private func move(_ changes: ListChanges, to newItems: [FileItem], in collection: NSCollectionView) {
+        func paths(_ indices: [Int]) -> Set<IndexPath> { Set(indices.map { IndexPath(item: $0, section: 0) }) }
+        if changes.count == 0 {
+            items = newItems
+        } else {
+            // The grid must have counted the old icons before they change.
+            _ = collection.numberOfItems(inSection: 0)
+            collection.performBatchUpdates {
+                self.items = newItems
+                collection.deleteItems(at: paths(changes.removed))
+                collection.insertItems(at: paths(changes.inserted))
+                for move in changes.moved {
+                    collection.moveItem(
+                        at: IndexPath(item: move.from, section: 0), to: IndexPath(item: move.to, section: 0))
+                }
+            }
+        }
+        for index in changes.updated {
+            if let cell = collection.item(at: IndexPath(item: index, section: 0)) as? FileIconItem {
+                configure(cell, with: items[index])
+            }
+        }
+    }
+
+    /// Draws again what the icons on screen say, without replacing them.
+    private func refreshIcons(of collection: NSCollectionView) {
+        for path in collection.indexPathsForVisibleItems() {
+            guard items.indices.contains(path.item), let cell = collection.item(at: path) as? FileIconItem else { continue }
+            configure(cell, with: items[path.item])
+        }
+    }
+
+    private func configure(_ cell: FileIconItem, with item: FileItem) {
+        cell.configure(
+            with: item,
+            isLocalVolume: isLocalVolume,
+            isCut: cutURLs.contains(item.url),
+            gitState: gitStates[item.url.path],
+            showsExtension: showsExtensions
+        )
+        cell.onOpen = { [weak self] in
+            guard let self else { return }
+            // Like in the Finder, Command opens a folder in a new tab.
+            if NSEvent.modifierFlags.contains(.command), item.isBrowsable {
+                self.model.openInNewTab(item.url)
+            } else if self.model.selection.contains(item.url) {
+                self.model.open(self.selectedFileItems)
+            } else {
+                self.model.open([item])
+            }
+        }
+    }
+
     private func takeFocus() {
         DispatchQueue.main.async { [weak collection] in
             guard let collection, let window = collection.window else { return }
@@ -438,25 +535,7 @@ final class FileIconsCoordinator: NSObject, NSCollectionViewDataSource, NSCollec
     ) -> NSCollectionViewItem {
         let cell = collectionView.makeItem(withIdentifier: FileIconItem.identifier, for: indexPath)
         guard let cell = cell as? FileIconItem, items.indices.contains(indexPath.item) else { return cell }
-        let item = items[indexPath.item]
-        cell.configure(
-            with: item,
-            isLocalVolume: isLocalVolume,
-            isCut: cutURLs.contains(item.url),
-            gitState: gitStates[item.url.path],
-            showsExtension: showsExtensions
-        )
-        cell.onOpen = { [weak self] in
-            guard let self else { return }
-            // Like in the Finder, Command opens a folder in a new tab.
-            if NSEvent.modifierFlags.contains(.command), item.isBrowsable {
-                self.model.openInNewTab(item.url)
-            } else if self.model.selection.contains(item.url) {
-                self.model.open(self.selectedFileItems)
-            } else {
-                self.model.open([item])
-            }
-        }
+        configure(cell, with: items[indexPath.item])
         return cell
     }
 
@@ -481,14 +560,19 @@ final class FileIconsCoordinator: NSObject, NSCollectionViewDataSource, NSCollec
     // MARK: File list host
 
     var selectedFileItems: [FileItem] {
-        guard let collection else { return [] }
+        guard let collection, !isHoldingPage else { return [] }
         return collection.selectionIndexPaths.sorted().compactMap {
             items.indices.contains($0.item) ? items[$0.item] : nil
         }
     }
 
     func handleKey(_ event: NSEvent) -> Bool {
-        FileListKeys.handle(event, host: self)
+        FileListKeys.handle(event, host: self) || isHoldingPage
+    }
+
+    func iconSpot(of url: URL) -> IconSpot? {
+        guard let index = items.firstIndex(where: { $0.url == url }) else { return nil }
+        return IconSpot((collection?.item(at: IndexPath(item: index, section: 0)) as? FileIconItem)?.iconView)
     }
 
     func toggleQuickLook() {
@@ -530,7 +614,8 @@ final class FileIconsCoordinator: NSObject, NSCollectionViewDataSource, NSCollec
         dropOperation proposedDropOperation: UnsafeMutablePointer<NSCollectionView.DropOperation>
     ) -> NSDragOperation {
         let index = IndexPath(item: proposedDropIndexPath.pointee.item, section: 0)
-        guard let target = dropTarget(at: index, operation: proposedDropOperation.pointee),
+        guard !isHoldingPage,
+              let target = dropTarget(at: index, operation: proposedDropOperation.pointee),
               let mode = BrowserModel.dropMode(for: droppedURLs(draggingInfo), into: target)
         else { return [] }
         if target == folder {
@@ -547,7 +632,7 @@ final class FileIconsCoordinator: NSObject, NSCollectionViewDataSource, NSCollec
         indexPath: IndexPath,
         dropOperation: NSCollectionView.DropOperation
     ) -> Bool {
-        guard let target = dropTarget(at: indexPath, operation: dropOperation) else { return false }
+        guard !isHoldingPage, let target = dropTarget(at: indexPath, operation: dropOperation) else { return false }
         return model.drop(droppedURLs(draggingInfo), into: target)
     }
 
@@ -613,7 +698,8 @@ final class FileIconsCoordinator: NSObject, NSCollectionViewDataSource, NSCollec
         } else if let cell = collection?.visibleItems().compactMap({ $0 as? FileIconItem }).first(where: { $0.nameField === field }) {
             cell.endEditing()
         }
-        collection?.reloadData()
+        // Shows the listed name again until the folder is reloaded.
+        if let collection { refreshIcons(of: collection) }
         if let latestState {
             apply(latestState)
         }

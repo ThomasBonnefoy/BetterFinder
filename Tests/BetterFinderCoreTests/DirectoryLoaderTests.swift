@@ -64,4 +64,12 @@ import Testing
             _ = try await DirectoryLoader.load(missing)
         }
     }
+
+    @Test func aQuickReadAnswersAtOnce() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder.appending(path: "Inner"), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        #expect(DirectoryLoader.load(folder, within: 5)?.items.map(\.name) == ["Inner"])
+        #expect(DirectoryLoader.load(folder.appending(path: "gone"), within: 5) == nil)
+    }
 }
