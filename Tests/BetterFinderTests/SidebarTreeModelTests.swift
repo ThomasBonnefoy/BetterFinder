@@ -52,6 +52,29 @@ import BetterFinderCore
         #expect(names(tree, root, showHidden: true) == [".git", "Alpha", "Beta"])
     }
 
+    @Test func aRowUnfoldsOnWhatItsFolderHolds() async throws {
+        let root = try makeTree()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let tree = SidebarTreeModel()
+        let node = FolderTreeNode(root: root, url: root)
+
+        tree.unfold(node)
+        #expect(tree.isExpanded(node))
+        // Already there most of the time, and always in the end.
+        try await settled(tree)
+        #expect(names(tree, root) == ["Alpha", "Beta"])
+    }
+
+    @Test func anUnreachableFolderIsNotWaitedFor() throws {
+        let root = try makeTree()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let tree = SidebarTreeModel()
+        tree.isUnreachable = { _ in true }
+
+        tree.unfold(FolderTreeNode(root: root, url: root))
+        #expect(names(tree, root) == nil)
+    }
+
     @Test func folderWithoutSubfolderBecomesALeaf() async throws {
         let root = try makeTree()
         defer { try? FileManager.default.removeItem(at: root) }

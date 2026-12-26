@@ -26,7 +26,10 @@ struct FileListView: View {
             cutURLs: model.clipboard.cutURLs,
             renameRequest: model.renameRequest,
             gitStates: model.gitInfo?.states ?? [:],
-            showsExtensions: model.showsExtensions
+            showsExtensions: model.showsExtensions,
+            isLoading: model.state == .loading,
+            keepsPageWhileLoading: model.keepsPageWhileLoading,
+            isSearching: model.isSearching
         )
         return Group {
             switch model.viewMode {
@@ -43,9 +46,7 @@ struct FileListView: View {
     private var placeholder: some View {
         switch model.state {
         case .loading:
-            ProgressView()
-                .controlSize(.small)
-                .allowsHitTesting(false)
+            LateSpinner()
         case .failed where model.accessDenied:
             AccessDeniedView(isTrash: model.isInTrash)
         case .failed(let message):
@@ -78,5 +79,22 @@ struct FileListView: View {
                 }
             }
         }
+    }
+}
+
+/// The spinner of a folder that takes its time. Most are read before it
+/// would show: it would only blink.
+private struct LateSpinner: View {
+    @State private var isShown = false
+
+    var body: some View {
+        ProgressView()
+            .controlSize(.small)
+            .allowsHitTesting(false)
+            .opacity(isShown ? 1 : 0)
+            .task {
+                try? await Task.sleep(for: .seconds(Motion.spinnerDelay))
+                if !Task.isCancelled { isShown = true }
+            }
     }
 }

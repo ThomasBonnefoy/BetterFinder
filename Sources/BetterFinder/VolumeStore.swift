@@ -24,6 +24,8 @@ extension VolumeInfo {
 @Observable
 final class VolumeStore {
     private(set) var volumes: [VolumeInfo] = []
+    /// Counts the disks that came and went since the launch.
+    private(set) var changes = 0
 
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
 
@@ -47,7 +49,12 @@ final class VolumeStore {
         // Listing volumes touches every mount point: keep it off the main thread.
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let list = VolumeLister.list()
-            Task { @MainActor in self?.volumes = list }
+            Task { @MainActor in
+                guard let self, list != self.volumes else { return }
+                // The first list is not news.
+                if !self.volumes.isEmpty { self.changes += 1 }
+                self.volumes = list
+            }
         }
     }
 }

@@ -38,6 +38,7 @@ struct SidebarView: View {
             }
         }
         .listStyle(.sidebar)
+        .animation(Motion.sidebar, value: arrangement)
         .onChange(of: model.currentURL, initial: true) { revealCurrentFolder() }
         .onChange(of: followsLocation) { revealCurrentFolder() }
         // A volume or a drive just showed up: the current folder may be on it.
@@ -64,6 +65,28 @@ struct SidebarView: View {
         } message: { _ in
             Text("Le lecteur n'est pas effacé : seul son raccourci disparaît. Vous pourrez l'ajouter à nouveau.")
         }
+    }
+
+    /// What makes rows appear, go away or change place: they then slide.
+    ///
+    /// The list must be told so. It ignores `withAnimation`, and its rows
+    /// would jump.
+    private struct Arrangement: Equatable {
+        let order: String
+        let favorites: [URL]
+        let drives: [UUID]
+        let volumeChanges: Int
+        let treeChanges: Int
+    }
+
+    private var arrangement: Arrangement {
+        Arrangement(
+            order: savedSectionOrder,
+            favorites: favoriteStore.urls,
+            drives: driveMonitor.drives.map(\.id),
+            volumeChanges: volumeStore.changes,
+            treeChanges: model.sidebarTree.changes
+        )
     }
 
     // MARK: - Sections

@@ -12,6 +12,10 @@ struct PreviewPane: View {
     /// The width the user gave the pane, remembered between launches.
     @AppStorage(PreviewPane.widthKey) private var width = PreviewPane.standardWidth
 
+    /// False while the pane slides in. Quick Look takes a moment to start,
+    /// which would show in the movement.
+    @State private var isInPlace = Motion.isReduced
+
     static let widthKey = "PreviewPaneWidth"
     static let standardWidth = 300.0
     static let widthRange = 220.0...640.0
@@ -49,6 +53,11 @@ struct PreviewPane: View {
         .background(.background)
         // Drawn over the edge of the pane, next to the divider.
         .overlay(alignment: .leading) { ResizeHandle(width: $width) }
+        .environment(\.showsQuickLook, isInPlace)
+        .task {
+            try? await Task.sleep(for: .seconds(Motion.panelDuration))
+            isInPlace = true
+        }
     }
 
     /// On the computer's overview: the folder or disk whose tile is selected.
@@ -148,6 +157,7 @@ private struct ItemDetails: View {
     let isCurrentFolder: Bool
     var offersProperties = true
 
+    @Environment(\.showsQuickLook) private var showsQuickLook
     @State private var info: ItemInfo?
     @State private var measure: FolderMeasure?
     @State private var isMeasuring = false
@@ -199,7 +209,7 @@ private struct ItemDetails: View {
     /// slow: both show the icon.
     @ViewBuilder
     private func preview(of item: FileItem) -> some View {
-        if item.isBrowsable || !model.isLocalVolume {
+        if item.isBrowsable || !model.isLocalVolume || !showsQuickLook {
             Image(nsImage: FileIcon.image(for: item, isLocalVolume: model.isLocalVolume))
                 .resizable()
                 .scaledToFit()
@@ -227,6 +237,11 @@ private struct ItemDetails: View {
         defer { isMeasuring = false }
         measure = await FolderSize.measure([url])
     }
+}
+
+extension EnvironmentValues {
+    /// Whether the information pane may show the content of files yet.
+    @Entry fileprivate var showsQuickLook = true
 }
 
 /// A Quick Look view for one file.

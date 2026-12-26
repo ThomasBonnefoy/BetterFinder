@@ -4,6 +4,21 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 
 ## [Non publié]
 
+## [1.2.0] - 2026-12-26
+
+### Ajouté
+- Animations du Finder, avec ses durées : les lignes de la liste glissent quand un fichier arrive, part ou est renommé, le panneau d'informations glisse depuis la droite, et les lignes de la barre latérale bougent en douceur.
+- Coup d'œil sort de l'icône du fichier et y retourne.
+- Ouvrir un fichier : son icône grandit et s'efface.
+- Rien ne bouge si « Réduire les animations » est coché dans les réglages de macOS.
+
+### Modifié
+- Balayage à deux doigts : un anneau se remplit au bord des fichiers et prend la couleur d'accentuation quand on peut lâcher. Il remplace le demi-cercle noir et sa flèche.
+
+### Corrigé
+- Ouvrir un dossier ne fait plus clignoter la page, et la barre d'état n'affiche plus « 0 élément » un instant.
+- Les icônes et les miniatures ne clignotent plus quand l'état Git ou la sélection à couper change.
+
 ## [1.1.1] - 2026-12-26
 
 ### Corrigé

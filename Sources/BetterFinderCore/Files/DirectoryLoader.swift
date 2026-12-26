@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// The content of one directory, as read from disk.
 public struct DirectoryListing: Sendable {
@@ -33,6 +34,21 @@ public enum DirectoryLoader {
                 continuation.resume(with: Result { try loadSync(url) })
             }
         }
+    }
+
+    /// Reads a directory only if it takes no longer than `timeout`: for the
+    /// main thread, when having the content right now makes a difference and
+    /// a short wait does not show. A disk that is slow cannot block it.
+    public static func load(_ url: URL, within timeout: TimeInterval) -> DirectoryListing? {
+        let result = OSAllocatedUnfairLock<DirectoryListing?>(initialState: nil)
+        let done = DispatchSemaphore(value: 0)
+        queue.async {
+            let listing = try? loadSync(url)
+            result.withLock { $0 = listing }
+            done.signal()
+        }
+        guard done.wait(timeout: .now() + timeout) == .success else { return nil }
+        return result.withLock { $0 }
     }
 
     /// The system folder whose content is shown with `url`'s own. macOS keeps

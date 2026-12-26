@@ -39,7 +39,13 @@ struct FolderBranch<Row: View>: View {
     private var isExpanded: Binding<Bool> {
         Binding(
             get: { model.sidebarTree.isExpanded(node) },
-            set: { model.sidebarTree.setExpanded(node, $0) }
+            set: { isExpanded in
+                if isExpanded {
+                    model.sidebarTree.unfold(node)
+                } else {
+                    model.sidebarTree.setExpanded(node, false)
+                }
+            }
         )
     }
 }
