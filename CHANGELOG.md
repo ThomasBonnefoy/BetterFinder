@@ -4,7 +4,11 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 
 ## [Non publié]
 
+### Ajouté
+- Vider la corbeille quand elle contient des éléments protégés, comme ceux de l'administrateur : BetterFinder propose de passer par le Finder, qui demande le mot de passe. Il ne le propose que si la corbeille ne contient rien d'autre.
+
 ### Corrigé
+- Suppression définitive : un élément refusé par macOS arrêtait tout. Les autres sont maintenant supprimés, et BetterFinder dit ce qui reste.
 - Chaque fenêtre ou onglet fermé restait en mémoire : BetterFinder devenait de plus en plus lent à ouvrir un dossier, jusqu'à ce qu'on le relance.
 - Corbeille : un élément masqué qui y restait n'était pas montré. BetterFinder disait « La corbeille est vide » alors que l'icône du Dock restait pleine, avec raison.
 

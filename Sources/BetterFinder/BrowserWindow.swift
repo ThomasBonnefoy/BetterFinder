@@ -147,8 +147,15 @@ private struct BrowserContent: View {
             model.alert?.title ?? "",
             isPresented: Binding(get: { model.alert != nil }, set: { if !$0 { model.alert = nil } }),
             presenting: model.alert
-        ) { _ in
-            Button("OK", role: .cancel) {}
+        ) { alert in
+            if alert.finderDeletes.isEmpty {
+                Button("OK", role: .cancel) {}
+            } else {
+                Button("Vider avec le Finder", role: .destructive) {
+                    model.emptyTrashWithFinder(of: alert.finderDeletes)
+                }
+                Button("Annuler", role: .cancel) {}
+            }
         } message: { alert in
             Text(alert.message)
         }

@@ -281,6 +281,37 @@ import Testing
         #expect(names(in: source) == ["b.txt"])
     }
 
+    @Test func aDeletionGoesOnAfterAnItemThatIsRefused() throws {
+        defer { cleanUp() }
+        // A folder that cannot be written to keeps what it holds.
+        let dir = source.appending(path: "Dir")
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: dir.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: dir.path) }
+
+        let outcome = executor.execute(.delete([dir, source.appending(path: "a.txt")]))
+
+        #expect(names(in: source) == ["Dir", "b.txt"])
+        #expect(outcome.failure?.url == dir)
+        #expect(outcome.failure?.remaining == [dir])
+        guard case .notDeleted(isProtected: true, _) = outcome.failure?.reason else {
+            Issue.record("Unexpected reason: \(String(describing: outcome.failure?.reason))")
+            return
+        }
+    }
+
+    @Test func aMissingItemIsNotCalledProtected() {
+        defer { cleanUp() }
+        let missing = source.appending(path: "missing.txt")
+        let outcome = executor.execute(.delete([missing, source.appending(path: "a.txt")]))
+
+        #expect(names(in: source) == ["Dir", "b.txt"])
+        #expect(outcome.failure?.remaining == [missing])
+        guard case .notDeleted(isProtected: false, _) = outcome.failure?.reason else {
+            Issue.record("Unexpected reason: \(String(describing: outcome.failure?.reason))")
+            return
+        }
+    }
+
     // MARK: - Trash
 
     @Test func trashesThenPutsBack() throws {
