@@ -352,6 +352,44 @@ import Testing
         #expect(names(in: source) == ["a.txt", "b.txt"])
     }
 
+    // MARK: - Closing the window
+
+    /// A closed window is emptied unless the model still needs it.
+    @Test func aModelAtRestDoesNotNeedItsWindow() async throws {
+        defer { cleanUp() }
+        #expect(!(try await model(at: source)).needsItsWindow)
+    }
+
+    @Test func aRunningOperationNeedsItsWindow() async throws {
+        defer { cleanUp() }
+        let model = try await model(at: source)
+
+        model.rename(source.appending(path: "a.txt"), to: "c.txt")
+        #expect(model.needsItsWindow)
+        try await settled(model)
+        #expect(!model.needsItsWindow)
+    }
+
+    @Test func anErrorNeedsItsWindowUntilItIsRead() async throws {
+        defer { cleanUp() }
+        let model = try await model(at: source)
+
+        model.rename(source.appending(path: "a.txt"), to: "b.txt")
+        try await settled(model)
+        #expect(model.needsItsWindow)
+        model.alert = nil
+        #expect(!model.needsItsWindow)
+    }
+
+    @Test func aQuestionNeedsItsWindowUntilItIsAnswered() async throws {
+        defer { cleanUp() }
+        let model = try await pasteOverAnotherFile()
+
+        #expect(model.needsItsWindow)
+        model.cancelConflict()
+        #expect(!model.needsItsWindow)
+    }
+
     // MARK: - Rename and create
 
     @Test func renameSelectsTheRenamedItem() async throws {

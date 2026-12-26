@@ -43,14 +43,17 @@ public enum TrashPutBack {
     ]
 
     /// Arguments of `osascript` for these paths.
-    static func arguments(for paths: [String]) -> [String] {
-        scriptLines.flatMap { ["-e", $0] } + paths
+    static func arguments(for paths: [String], script: [String] = scriptLines) -> [String] {
+        script.flatMap { ["-e", $0] } + paths
     }
 
-    public static let osascript: Runner = { paths in
+    public static let osascript: Runner = { run(scriptLines, with: $0) }
+
+    /// Runs a script and waits for its end. Never call it from the main thread.
+    static func run(_ script: [String], with paths: [String]) -> ScriptResult {
         let process = Process()
         process.executableURL = URL(filePath: "/usr/bin/osascript")
-        process.arguments = arguments(for: paths)
+        process.arguments = arguments(for: paths, script: script)
         let output = Pipe()
         process.standardOutput = output
         process.standardError = output

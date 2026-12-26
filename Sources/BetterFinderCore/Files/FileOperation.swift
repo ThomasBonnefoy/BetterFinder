@@ -60,6 +60,11 @@ public struct FileOperationFailure: Error, Equatable, Sendable {
         case trashUnavailable
         /// The items to pack are not all in the same folder.
         case differentFolders
+        /// Some items could not be deleted for good; the others were.
+        /// `isProtected` when macOS does not allow it for any of them, as
+        /// opposed to something being missing or broken. The text is the
+        /// system's explanation for the first one.
+        case notDeleted(isProtected: Bool, String)
         /// The system refused; the text is its own explanation.
         case system(String)
     }

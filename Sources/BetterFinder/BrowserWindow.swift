@@ -1,8 +1,27 @@
 import BetterFinderCore
 import SwiftUI
 
-/// One browser window: sidebar on the left, file list on the right.
+/// One browser window, emptied when it closes.
+///
+/// A window and its content hold each other: left as they are, every window
+/// or tab ever closed stays in memory, and slows down the ones still open.
 struct BrowserWindow: View {
+    @State private var isEmptied = false
+
+    var body: some View {
+        if isEmptied {
+            Color.clear
+        } else {
+            BrowserContent(empty: { isEmptied = true })
+        }
+    }
+}
+
+/// What a browser window shows: sidebar on the left, file list on the right.
+private struct BrowserContent: View {
+    /// Takes this content out of its window, for good.
+    let empty: () -> Void
+
     @State private var model = BrowserModel(start: LaunchOptions.startFolder, sidebarTree: .shared)
     /// The AppKit window, which new tabs are attached to.
     @State private var window: NSWindow?
@@ -117,6 +136,9 @@ struct BrowserWindow: View {
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { note in
             if let window, note.object as? NSWindow === window { registerExternalOpen() }
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { note in
+            if let window, note.object as? NSWindow === window { close(window) }
+        }
         // A new window registers before it is known here: again, with it.
         .onChange(of: window) { registerExternalOpen() }
         // File operations are undone from the Edit menu of this window.
@@ -125,8 +147,15 @@ struct BrowserWindow: View {
             model.alert?.title ?? "",
             isPresented: Binding(get: { model.alert != nil }, set: { if !$0 { model.alert = nil } }),
             presenting: model.alert
-        ) { _ in
-            Button("OK", role: .cancel) {}
+        ) { alert in
+            if alert.finderDeletes.isEmpty {
+                Button("OK", role: .cancel) {}
+            } else {
+                Button("Vider avec le Finder", role: .destructive) {
+                    model.emptyTrashWithFinder(of: alert.finderDeletes)
+                }
+                Button("Annuler", role: .cancel) {}
+            }
         } message: { alert in
             Text(alert.message)
         }
@@ -182,18 +211,39 @@ struct BrowserWindow: View {
     }
 }
 
-extension BrowserWindow {
+extension BrowserContent {
+    /// The window is about to close: lets go of what it shows. A window whose
+    /// operation is still running, or has something to say, keeps it.
+    private func close(_ window: NSWindow) {
+        guard !model.needsItsWindow else { return }
+        // They hold the model, which holds them.
+        model.tabOpener = nil
+        model.windowOpener = nil
+        empty()
+        // Now: SwiftUI does not update a window that is closed.
+        window.contentView?.needsLayout = true
+        window.layoutIfNeeded()
+    }
+
     /// Makes this window the one that shows what other apps ask for, in itself,
     /// in tabs or in new windows (see `ExternalOpenTarget`).
     fileprivate func registerExternalOpen() {
-        ExternalOpen.register { [weak model, weak window] requests in
-            guard let model else { return false }
-            // This window was closed and stays in memory: bringing it back
-            // would show it empty. With no window left, the request waits for
-            // the one the app opens; next to the Settings, it gets its own.
+        ExternalOpen.register { [weak model, weak window, openWindow] requests in
             let isClosed = window.map { !$0.isVisible && !$0.isMiniaturized && !NSApp.isHidden } ?? false
-            if isClosed, NSApp.windows.allSatisfy({ !$0.isVisible }) { return false }
-            let target = isClosed ? .newWindow : ExternalOpenTarget.current
+            guard let model, !isClosed else {
+                // This window was closed: bringing it back would show it
+                // empty. With no window left, the request waits for the one
+                // the app opens; next to the Settings, it gets its own.
+                guard NSApp.isHidden || NSApp.windows.contains(where: \.isVisible) else { return false }
+                for request in requests {
+                    WindowTabs.request(
+                        .folder(BrowserModel.normalized(request.folder)),
+                        selecting: request.item.map(BrowserModel.normalized), in: nil)
+                    openWindow(id: WindowTabs.sceneID)
+                }
+                return true
+            }
+            let target = ExternalOpenTarget.current
             // Before the tabs open: bringing this window forward afterwards
             // would put its own tab back in front of the new ones.
             if target != .newWindow { window?.makeKeyAndOrderFront(nil) }
