@@ -1,6 +1,7 @@
 import BetterFinderCore
 import Foundation
 import Observation
+import SwiftUI
 
 /// The folder tree of one window's sidebar: which rows are unfolded, and the
 /// sub-folders read so far. Folders are read when their row is unfolded.
@@ -59,7 +60,13 @@ final class SidebarTreeModel {
 
     /// The window just listed a folder: the tree gets its sub-folders for free.
     func folderLoaded(_ url: URL, items: [FileItem]) {
-        tree.setContent(items, of: url)
+        setContent(items, of: url)
+    }
+
+    /// The rows below an unfolded folder slide to make room, or close up.
+    private func setContent(_ items: [FileItem], of folder: URL) {
+        let isUnfolded = tree.expandedFolders.contains(folder)
+        withAnimation(isUnfolded ? Motion.sidebar : nil) { tree.setContent(items, of: folder) }
     }
 
     /// Reads again every unfolded folder, and forgets the others.
@@ -78,7 +85,7 @@ final class SidebarTreeModel {
             // to unfold.
             let items = (try? await DirectoryLoader.load(folder))?.items ?? []
             loading.remove(folder)
-            tree.setContent(items.map(BrowserModel.normalized), of: folder)
+            setContent(items.map(BrowserModel.normalized), of: folder)
         }
     }
 }

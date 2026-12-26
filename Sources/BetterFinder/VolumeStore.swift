@@ -1,6 +1,7 @@
 import AppKit
 import BetterFinderCore
 import Observation
+import SwiftUI
 
 extension VolumeStore {
     /// Mounted volumes, minus the ones already listed as network drives.
@@ -47,7 +48,11 @@ final class VolumeStore {
         // Listing volumes touches every mount point: keep it off the main thread.
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let list = VolumeLister.list()
-            Task { @MainActor in self?.volumes = list }
+            Task { @MainActor in
+                guard let self, list != self.volumes else { return }
+                // The first list is not news.
+                withAnimation(self.volumes.isEmpty ? nil : Motion.sidebar) { self.volumes = list }
+            }
         }
     }
 }

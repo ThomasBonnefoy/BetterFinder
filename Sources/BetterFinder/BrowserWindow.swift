@@ -44,20 +44,25 @@ private struct BrowserContent: View {
                 }
                 // A drive's page has nothing to describe.
                 if model.showsPreviewPane, model.displayedDriveID == nil {
-                    Divider()
-                    PreviewPane(model: model)
+                    HStack(spacing: 0) {
+                        Divider()
+                        PreviewPane(model: model)
+                    }
+                    .transition(.move(edge: .trailing))
                 }
             }
+            // Whatever opened or closed the pane: button, menu or key.
+            .animation(Motion.panel, value: model.showsPreviewPane)
             .background(SwipeNavigation(
                 canGo: { $0 == .back ? model.canGoBack : model.canGoForward },
                 go: { direction in
                     switch direction {
                     case .back:
                         guard model.canGoBack else { return false }
-                        model.goBack()
+                        model.goBack(bySwipe: true)
                     case .forward:
                         guard model.canGoForward else { return false }
-                        model.goForward()
+                        model.goForward(bySwipe: true)
                     }
                     return true
                 }
@@ -200,7 +205,7 @@ private struct BrowserContent: View {
             NavigationStack {
                 DriveEditorSheet(request: request) { drive in
                     if request.existing == nil {
-                        driveMonitor.add(drive)
+                        withAnimation(Motion.sidebar) { driveMonitor.add(drive) }
                         model.openDrive(drive.id)
                     } else {
                         driveMonitor.update(drive)

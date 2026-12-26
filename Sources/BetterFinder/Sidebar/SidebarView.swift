@@ -59,7 +59,9 @@ struct SidebarView: View {
             ),
             presenting: driveToRemove
         ) { drive in
-            Button("Retirer", role: .destructive) { driveMonitor.remove(drive.id) }
+            Button("Retirer", role: .destructive) {
+                withAnimation(Motion.sidebar) { driveMonitor.remove(drive.id) }
+            }
             Button("Annuler", role: .cancel) {}
         } message: { _ in
             Text("Le lecteur n'est pas effacé : seul son raccourci disparaît. Vous pourrez l'ajouter à nouveau.")
@@ -317,7 +319,7 @@ struct SidebarView: View {
 
     private func revealCurrentFolder() {
         guard followsLocation, model.displayedDriveID == nil, let current = model.currentURL else { return }
-        model.sidebarTree.reveal(current, roots: treeRoots)
+        withAnimation(Motion.sidebar) { model.sidebarTree.reveal(current, roots: treeRoots) }
     }
 
     // MARK: - Selection
@@ -453,7 +455,7 @@ extension View {
         func change(_ edit: (inout SidebarSectionOrder) -> Void) {
             var updated = SidebarSectionOrder(saved.wrappedValue)
             edit(&updated)
-            saved.wrappedValue = updated.saved
+            withAnimation(Motion.sidebar) { saved.wrappedValue = updated.saved }
         }
         return draggable(SidebarSettings.sectionPayload(section))
             .sidebarDrop(onFiles: onFiles) { texts, _ in
