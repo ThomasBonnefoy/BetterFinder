@@ -86,20 +86,14 @@ struct SidebarView: View {
                 }
             }
         } header: {
-            sectionHeader(.favorites) {
+            // Drop a folder on the title to add it.
+            sectionHeader(.favorites, onFiles: addFavorites) {
                 Text("Favoris")
                 Spacer()
                 Button("Ajouter un dossier aux favoris", systemImage: "plus") { chooseFavorites() }
                     .labelStyle(.iconOnly)
                     .buttonStyle(.plain)
                     .help("Ajouter un dossier aux favoris")
-            }
-            // Drop a folder on the title to add it.
-            .dropDestination(for: URL.self) { urls, _ in
-                let folders = urls.filter(Self.isFolder)
-                guard !folders.isEmpty else { return false }
-                favoriteStore.add(folders)
-                return true
             }
         }
     }
@@ -186,11 +180,15 @@ struct SidebarView: View {
     }
 
     /// The title of a section. Drag it onto another one to move the section,
-    /// or use its menu.
-    private func sectionHeader(_ section: SidebarSection, @ViewBuilder content: () -> some View) -> some View {
+    /// or use its menu. `onFiles` receives the files dropped on it.
+    private func sectionHeader(
+        _ section: SidebarSection,
+        onFiles: (([URL]) -> Bool)? = nil,
+        @ViewBuilder content: () -> some View
+    ) -> some View {
         HStack(content: content)
             .contentShape(Rectangle())
-            .movableSection(section, order: $savedSectionOrder)
+            .movableSection(section, order: $savedSectionOrder, onFiles: onFiles)
     }
 
     // MARK: - Network drives
@@ -294,6 +292,14 @@ struct SidebarView: View {
         favoriteStore.add(panel.urls)
     }
 
+    /// Folders dropped on the title of the favorites. Files are ignored.
+    private func addFavorites(_ urls: [URL]) -> Bool {
+        let folders = urls.filter(Self.isFolder)
+        guard !folders.isEmpty else { return false }
+        favoriteStore.add(folders)
+        return true
+    }
+
     private static func isFolder(_ url: URL) -> Bool {
         var isDirectory: ObjCBool = false
         return url.isFileURL && FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory)
@@ -383,7 +389,46 @@ extension View {
     }
 }
 
+/// What a row of the sidebar can receive: files, or another row being moved,
+/// whose payload is a text.
+///
+/// A row must have a single drop destination that takes both. With one for
+/// each, macOS only asks the one on top, and the drags meant for the other
+/// are refused.
+enum SidebarDrop: Transferable {
+    case file(URL)
+    case row(String)
+
+    static var transferRepresentation: some TransferRepresentation {
+        // Files first: other apps may add their path as a text.
+        ProxyRepresentation(importing: { (url: URL) in SidebarDrop.file(url) })
+        ProxyRepresentation(importing: { (text: String) in SidebarDrop.row(text) })
+    }
+}
+
 extension View {
+    /// Takes the moved rows dropped here and, with `onFiles`, the files too.
+    @ViewBuilder
+    fileprivate func sidebarDrop(
+        onFiles: (([URL]) -> Bool)?,
+        onRow: @escaping ([String], CGPoint) -> Bool
+    ) -> some View {
+        if let onFiles {
+            dropDestination(for: SidebarDrop.self) { drops, location in
+                let files = drops.compactMap { drop in
+                    if case .file(let url) = drop, url.isFileURL { url } else { nil }
+                }
+                guard files.isEmpty else { return onFiles(files) }
+                let rows = drops.compactMap { drop in
+                    if case .row(let text) = drop { text } else { nil }
+                }
+                return onRow(rows, location)
+            }
+        } else {
+            dropDestination(for: String.self, action: onRow)
+        }
+    }
+
     /// Lets files be dropped on a row that stands for a folder. Nothing
     /// happens when the row has no folder to receive them (a drive that is
     /// not connected).
@@ -397,8 +442,13 @@ extension View {
 
 extension View {
     /// Lets a section title, or the computer's row, be dragged onto another
-    /// one, and gives it the same moves in a menu. `order` is the saved order.
-    fileprivate func movableSection(_ section: SidebarSection, order saved: Binding<String>) -> some View {
+    /// one, and gives it the same moves in a menu. `order` is the saved order,
+    /// `onFiles` receives the files dropped here.
+    func movableSection(
+        _ section: SidebarSection,
+        order saved: Binding<String>,
+        onFiles: (([URL]) -> Bool)? = nil
+    ) -> some View {
         let order = SidebarSectionOrder(saved.wrappedValue)
         func change(_ edit: (inout SidebarSectionOrder) -> Void) {
             var updated = SidebarSectionOrder(saved.wrappedValue)
@@ -406,7 +456,7 @@ extension View {
             saved.wrappedValue = updated.saved
         }
         return draggable(SidebarSettings.sectionPayload(section))
-            .dropDestination(for: String.self) { texts, _ in
+            .sidebarDrop(onFiles: onFiles) { texts, _ in
                 guard let moved = texts.compactMap(SidebarSettings.section(in:)).first else { return false }
                 change { $0.move(moved, onto: section) }
                 return true
@@ -422,7 +472,7 @@ extension View {
 
 /// A favorite's row. Drag it to reorder: dropped on the upper half of
 /// another favorite it goes before, on the lower half after.
-private struct FavoriteRow: View {
+struct FavoriteRow: View {
     let favorite: Favorite
     let model: BrowserModel
     @State private var height: CGFloat = 24
@@ -437,7 +487,7 @@ private struct FavoriteRow: View {
             .tag(SidebarItem.place(favorite.url))
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
             .draggable(Self.payload(for: favorite.url))
-            .dropDestination(for: String.self) { texts, location in
+            .sidebarDrop(onFiles: { model.drop($0, into: favorite.url) }) { texts, location in
                 guard let path = texts.compactMap(Self.path(in:)).first else { return false }
                 FavoriteStore.shared.move(
                     URL(filePath: path),
@@ -446,7 +496,6 @@ private struct FavoriteRow: View {
                 )
                 return true
             }
-            .folderDrop(on: favorite.url, model: model)
             .opensInNewTabOnMiddleClick(favorite.url, model: model)
     }
 
