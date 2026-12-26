@@ -4,6 +4,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 
 ## [Non publié]
 
+## [1.1.0] - 2026-12-26
+
 ### Ajouté
 - Vider la corbeille quand elle contient des éléments protégés, comme ceux de l'administrateur : BetterFinder propose de passer par le Finder, qui demande le mot de passe. Il ne le propose que si la corbeille ne contient rien d'autre.
 
