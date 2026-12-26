@@ -92,6 +92,11 @@ final class BrowserModel {
     /// Copies and moves waiting for answers about names already taken. The
     /// first one is being asked about.
     private(set) var conflictPrompts: [ConflictPrompt] = []
+    /// True while an operation is running or something is asked or told to the
+    /// user: the window must not let go of its content, even closed.
+    var needsItsWindow: Bool {
+        activity != nil || alert != nil || deleteConfirmation != nil || !conflictPrompts.isEmpty
+    }
     /// The window's undo manager, so that Edit > Undo covers file operations.
     @ObservationIgnored var undoManager: UndoManager?
 
@@ -1163,8 +1168,71 @@ final class BrowserModel {
                 title: "Opération impossible",
                 message: "Le dossier « \(name) » ne peut pas être copié ou déplacé dans lui-même."
             )
+        case .notDeleted(let isProtected, let message):
+            Task { await presentNotDeleted(failure.remaining, isProtected: isProtected, message: message) }
         case .system(let message):
             alert = OperationAlert(title: "L'opération a échoué", message: message)
+        }
+    }
+
+    /// Says what is left after a deletion, and offers the Finder's help when
+    /// it can give it: see `FinderTrash`.
+    private func presentNotDeleted(_ urls: [URL], isProtected: Bool, message: String) async {
+        let isOne = urls.count == 1
+        let title = isOne
+            ? "« \(urls[0].lastPathComponent) » n'a pas été supprimé"
+            : "\(urls.count) éléments n'ont pas été supprimés"
+        var parts: [String] = []
+        if !isOne {
+            let names = urls.prefix(3).map { "« \($0.lastPathComponent) »" }.joined(separator: ", ")
+            let others = urls.count - 3
+            parts.append("Il reste \(names)" + (others > 0 ? " et \(others) autre\(others > 1 ? "s" : "")." : "."))
+        }
+        guard isProtected else {
+            alert = OperationAlert(title: title, message: (parts + [message]).joined(separator: " "))
+            return
+        }
+        parts.append(isOne
+            ? "macOS ne vous laisse pas le supprimer : il est verrouillé ou appartient à l'administrateur du Mac."
+            : "macOS ne vous laisse pas les supprimer : ils sont verrouillés ou appartiennent à l'administrateur du Mac.")
+        var finderDeletes: [URL] = []
+        if urls.allSatisfy({ TrashFolder.contains($0, trash: trashURL) }) {
+            if await FinderTrash.holdsOnly(urls, trash: trashURL) {
+                finderDeletes = urls
+                parts.append("Le Finder peut vider la corbeille à la place de BetterFinder, en demandant votre mot de passe si besoin.")
+            } else {
+                parts.append("Le Finder peut le faire, mais seulement en vidant toute la corbeille : choisissez « Vider la corbeille… ».")
+            }
+        }
+        alert = OperationAlert(title: title, message: parts.joined(separator: " "), finderDeletes: finderDeletes)
+    }
+
+    /// Has the Finder empty the Trash: replaced by tests.
+    @ObservationIgnored var finderTrashRunner: TrashPutBack.Runner = FinderTrash.osascript
+
+    /// Has the Finder delete `urls`, which must be all the Trash holds.
+    func emptyTrashWithFinder(of urls: [URL]) {
+        beginActivity("Le Finder vide la corbeille…")
+        Task {
+            let failure = await FinderTrash.empty(of: urls, trash: trashURL, runner: finderTrashRunner)
+            endActivity()
+            switch failure {
+            case nil:
+                break
+            case .notAllowed:
+                alert = OperationAlert(
+                    title: "BetterFinder ne peut pas demander au Finder",
+                    message: "Autorisez-le dans Réglages Système > Confidentialité et sécurité > Automatisation, en cochant Finder sous BetterFinder."
+                )
+            case .holdsMore:
+                alert = OperationAlert(
+                    title: "La corbeille n'a pas été vidée",
+                    message: "Elle contient maintenant d'autres éléments, ou ceux d'un autre disque, que le Finder supprimerait aussi. Pour tout supprimer, faites un clic droit sur la corbeille du Dock, puis « Vider la corbeille »."
+                )
+            case .failed(let message):
+                alert = OperationAlert(title: "Le Finder n'a pas pu vider la corbeille", message: message)
+            }
+            load(resetContent: false)
         }
     }
 
@@ -1415,7 +1483,12 @@ final class BrowserModel {
 
     private func applyFilterAndSort() {
         let source = isSearching ? searchItems : allItems
-        let visible = showHidden ? source : source.filter { !$0.isHidden }
+        // Hidden items are always listed in the Trash: they keep it full in
+        // the Dock, so leaving them out would call empty a Trash that is not.
+        let listsHidden = isOnTrash
+        let visible = showHidden ? source : source.filter {
+            !$0.isHidden || (listsHidden && TrashFolder.fills($0.url))
+        }
         items = visible.sorted(by: sort)
         let urls = Set(items.map(\.url))
         if !selection.isSubset(of: urls) {
@@ -1498,6 +1571,8 @@ struct OperationAlert: Identifiable {
     let id = UUID()
     let title: String
     let message: String
+    /// What the alert offers to have the Finder delete, if anything.
+    var finderDeletes: [URL] = []
 }
 
 /// Items about to be deleted for good, pending the user's confirmation.

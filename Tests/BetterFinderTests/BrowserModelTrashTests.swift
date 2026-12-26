@@ -112,6 +112,23 @@ import BetterFinderCore
         #expect(!files.fileExists(atPath: fakeTrash.appending(path: "old.txt").path))
     }
 
+    /// The Dock shows a full Trash as soon as it holds a hidden item: a list
+    /// that leaves it out would call the Trash empty.
+    @Test func hiddenItemsAreAlwaysListedInTheTrash() async throws {
+        defer { cleanUp() }
+        try files.removeItem(at: fakeTrash.appending(path: "old.txt"))
+        try files.createDirectory(at: fakeTrash.appending(path: ".hidden"), withIntermediateDirectories: true)
+        try Data().write(to: folder.appending(path: ".hidden.txt"))
+
+        let model = try await model(at: fakeTrash)
+        model.setShowHidden(false)
+        #expect(model.items.map(\.url.lastPathComponent) == [".hidden"])
+
+        let other = try await self.model(at: folder)
+        other.setShowHidden(false)
+        #expect(other.items.map(\.url.lastPathComponent).sorted() == ["a.txt", "b.txt"])
+    }
+
     @Test func emptyingAnEmptyTrashSaysSo() async throws {
         defer { cleanUp() }
         try files.removeItem(at: fakeTrash.appending(path: "old.txt"))
@@ -153,6 +170,88 @@ import BetterFinderCore
         let old = fakeTrash.appending(path: "old.txt")
         #expect(!model.drop([old], into: fakeTrash, mode: .move))
         #expect(files.fileExists(atPath: old.path))
+    }
+
+    // MARK: - Protected items
+
+    /// A folder of the Trash whose content cannot be deleted, as one of the
+    /// administrator's. `unlock` before cleaning up.
+    private func addProtectedFolder() throws -> URL {
+        let url = fakeTrash.appending(path: "Protected")
+        try files.createDirectory(at: url, withIntermediateDirectories: true)
+        try Data().write(to: url.appending(path: "inner.txt"))
+        try files.setAttributes([.posixPermissions: 0o555], ofItemAtPath: url.path)
+        return url
+    }
+
+    private func unlock(_ url: URL) {
+        try? files.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+    }
+
+    @Test func emptyingTheTrashOffersTheFinderForWhatIsProtected() async throws {
+        let protected = try addProtectedFolder()
+        defer { unlock(protected); cleanUp() }
+        let old = fakeTrash.appending(path: "old.txt")
+        let model = try await model(at: fakeTrash)
+
+        model.deletePermanently([protected, old])
+        try await waitFor { model.alert != nil }
+
+        #expect(!files.fileExists(atPath: old.path))
+        #expect(files.fileExists(atPath: protected.path))
+        #expect(model.alert?.title == "« Protected » n'a pas été supprimé")
+        #expect(model.alert?.finderDeletes == [protected])
+    }
+
+    @Test func theFinderIsNotOfferedWhileTheTrashHoldsSomethingElse() async throws {
+        let protected = try addProtectedFolder()
+        defer { unlock(protected); cleanUp() }
+        let model = try await model(at: fakeTrash)
+
+        model.deletePermanently([protected])
+        try await waitFor { model.alert != nil }
+
+        #expect(model.alert?.finderDeletes == [])
+        #expect(files.fileExists(atPath: fakeTrash.appending(path: "old.txt").path))
+    }
+
+    @Test func theFinderIsNotOfferedOutsideTheTrash() async throws {
+        defer { cleanUp() }
+        let locked = folder.appending(path: "Locked")
+        try files.createDirectory(at: locked, withIntermediateDirectories: true)
+        try Data().write(to: locked.appending(path: "inner.txt"))
+        try files.setAttributes([.posixPermissions: 0o555], ofItemAtPath: locked.path)
+        defer { unlock(locked) }
+        let model = try await model(at: folder)
+
+        model.deletePermanently([locked])
+        try await waitFor { model.alert != nil }
+
+        #expect(model.alert?.finderDeletes == [])
+    }
+
+    @Test func theFinderEmptiesOnlyWhatWasAgreedOn() async throws {
+        defer { cleanUp() }
+        final class Box: @unchecked Sendable { var runs: [[String]] = [] }
+        let box = Box()
+        let old = fakeTrash.appending(path: "old.txt")
+        let model = try await model(at: fakeTrash)
+        model.finderTrashRunner = { paths in
+            box.runs.append(paths)
+            return .init(status: 0, message: "")
+        }
+
+        model.emptyTrashWithFinder(of: [old])
+        try await waitFor { model.activity == nil && !box.runs.isEmpty }
+        #expect(box.runs == [[old.path]])
+        #expect(model.alert == nil)
+
+        // Something reached the Trash while the question was on screen.
+        try Data().write(to: fakeTrash.appending(path: "new.txt"))
+        model.emptyTrashWithFinder(of: [old])
+        try await waitFor { model.alert != nil }
+        #expect(box.runs.count == 1)
+        #expect(model.alert?.title == "La corbeille n'a pas été vidée")
     }
 
     // MARK: - Put back

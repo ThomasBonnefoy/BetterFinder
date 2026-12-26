@@ -3,7 +3,8 @@ import Foundation
 /// Carries out file operations and says how to undo them.
 ///
 /// Items are processed in order. On the first error the operation stops:
-/// what was done stays done and is covered by the returned undo.
+/// what was done stays done and is covered by the returned undo. Only a
+/// deletion goes on with the other items: they do not depend on each other.
 public struct FileOperationExecutor: Sendable {
     /// Added to the name of a copy made next to its original.
     public var copySuffix: String
@@ -230,16 +231,21 @@ public struct FileOperationExecutor: Sendable {
     }
 
     private func delete(_ urls: [URL]) -> FileOperationOutcome {
-        for (index, url) in urls.enumerated() {
+        var refused: [(url: URL, error: Error)] = []
+        for url in urls {
             do {
                 try FileManager.default.removeItem(at: url)
             } catch {
-                return FileOperationOutcome(
-                    failure: Self.failure(error, url: url, remaining: Array(urls[index...]))
-                )
+                refused.append((url, error))
             }
         }
-        return FileOperationOutcome()
+        guard let first = refused.first else { return FileOperationOutcome() }
+        let isProtected = refused.allSatisfy { TrashFolder.isPermissionDenied($0.error) }
+        return FileOperationOutcome(failure: FileOperationFailure(
+            reason: .notDeleted(isProtected: isProtected, first.error.localizedDescription),
+            url: first.url,
+            remaining: refused.map(\.url)
+        ))
     }
 
     // MARK: - Create
