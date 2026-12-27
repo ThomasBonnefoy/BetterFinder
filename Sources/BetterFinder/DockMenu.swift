@@ -2,8 +2,7 @@ import AppKit
 import BetterFinderCore
 
 /// BetterFinder's menu on the Finder's icon, when that icon is the only one in
-/// the Dock: what a right click on BetterFinder's own would show, and the way
-/// to what an app without a menu bar cannot offer elsewhere.
+/// the Dock: what a right click on BetterFinder's own would show.
 @MainActor
 enum DockMenu {
     private static var open: NSMenu?
