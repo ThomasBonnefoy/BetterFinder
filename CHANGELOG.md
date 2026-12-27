@@ -4,6 +4,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 
 ## [Non publié]
 
+## [1.2.1] - 2026-12-27
+
 ### Corrigé
 - Une seule icône dans le Dock : les menus en haut à gauche étaient ceux de l'app d'avant, car macOS n'en donne pas à une app sans icône. BetterFinder dessine maintenant les siens par-dessus, avec les mêmes éléments et les mêmes raccourcis. « Quitter BetterFinder », choisi dans ces menus, le quitte ; Cmd+Q ferme toujours seulement ses fenêtres. Rien ne change si macOS masque automatiquement la barre des menus.
 
