@@ -21,6 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         installOpenHandler()
         FileServices.register()
         DockClicks.shared.start()
+        OwnMenuBar.shared.start()
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
@@ -83,7 +84,7 @@ enum ExternalOpen {
         // or its windows were closed), ask for one; it takes the requests when
         // it opens.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-            guard !pending.isEmpty, NSApp.windows.allSatisfy({ !$0.isVisible }) else { return }
+            guard !pending.isEmpty, !NSApp.showsAWindow else { return }
             AppPresence.reopen()
         }
     }
