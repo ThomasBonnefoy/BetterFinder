@@ -46,8 +46,7 @@ enum AppPresence {
 
     // MARK: - Quitting
 
-    /// Set by `quit`, the one way to really quit from BetterFinder itself when
-    /// it has no icon.
+    /// Set by `quit`, from the menu in the Dock.
     private static var isQuitting = false
 
     static func quit() {
@@ -60,17 +59,19 @@ enum AppPresence {
     /// Whether a request to quit only closes the windows. Without an icon of
     /// its own, BetterFinder answers for the Finder's, which would go back to
     /// the Finder if it quit: Command-Q then leaves it running, as the Finder
-    /// always is. macOS asks with an Apple event, when the session ends for
-    /// instance, and is never refused.
-    static func staysRunning(hasIcon: Bool, isChosenInDockMenu: Bool, isAskedByEvent: Bool) -> Bool {
-        !hasIcon && !isChosenInDockMenu && !isAskedByEvent
+    /// always is, and only "Quitter BetterFinder" chosen in a menu quits.
+    /// macOS asks with an Apple event, when the session ends for instance, and
+    /// is never refused.
+    static func staysRunning(hasIcon: Bool, isChosenInMenu: Bool, isAskedByEvent: Bool) -> Bool {
+        !hasIcon && !isChosenInMenu && !isAskedByEvent
     }
 
     static func answerToQuitting() -> NSApplication.TerminateReply {
         let event = NSAppleEventManager.shared().currentAppleEvent
         let isAskedByEvent = event?.eventClass == AEEventClass(kCoreEventClass)
             && event?.eventID == AEEventID(kAEQuitApplication)
-        guard staysRunning(hasIcon: hasIcon, isChosenInDockMenu: isQuitting, isAskedByEvent: isAskedByEvent)
+        let isChosen = isQuitting || OwnMenuBar.shared.isChoosing
+        guard staysRunning(hasIcon: hasIcon, isChosenInMenu: isChosen, isAskedByEvent: isAskedByEvent)
         else { return .terminateNow }
         closeWindows()
         return .terminateCancel
@@ -78,7 +79,7 @@ enum AppPresence {
 
     /// Closes every window but the ones that wait for an answer, then gives
     /// the keyboard back to the app that was there before: without an icon,
-    /// the menu bar is still its own.
+    /// macOS still has its menu bar on screen.
     private static func closeWindows() {
         let windows = TabSpringLoading.browserWindows
             + NSApp.windows.filter { $0.isVisible && $0.styleMask.contains(.closable) }

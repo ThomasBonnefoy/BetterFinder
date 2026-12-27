@@ -239,7 +239,7 @@ extension BrowserContent {
                 // This window was closed: bringing it back would show it
                 // empty. With no window left, the request waits for the one
                 // the app opens; next to the Settings, it gets its own.
-                guard NSApp.isHidden || NSApp.windows.contains(where: \.isVisible) else { return false }
+                guard NSApp.isHidden || NSApp.showsAWindow else { return false }
                 for request in requests {
                     WindowTabs.request(
                         .folder(BrowserModel.normalized(request.folder)),

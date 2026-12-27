@@ -122,13 +122,14 @@ final class DockClicks {
         _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
     }
 
-    /// Without an icon, an app has no menu bar either, nor a place in the
-    /// app switcher (Command-Tab): macOS ties the three together.
+    /// Without an icon, an app has no menu bar either (see `OwnMenuBar`), nor
+    /// a place in the app switcher (Command-Tab): macOS ties the three together.
     ///
     /// To call at each request from outside: macOS gives the icon back every
     /// time something opens BetterFinder while it runs, be it a folder, "Show
     /// in Finder" or the app itself, and has no notification for it.
     func updateOwnIcon() {
+        defer { OwnMenuBar.shared.update() }
         let policy: NSApplication.ActivationPolicy = hidesOwnIcon ? .accessory : .regular
         guard NSApp.activationPolicy() != policy else { return }
         let wasActive = NSApp.isActive
