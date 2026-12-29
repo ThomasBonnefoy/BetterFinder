@@ -4,6 +4,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 
 ## [Non publié]
 
+## [1.3.0] - 2026-12-29
+
 ### Ajouté
 - Réglages > Général > « Ouvrir au démarrage du Mac » : BetterFinder se lance avec la session, sans ouvrir de fenêtre. Sans icône dans le Dock, macOS ne le rouvrait pas après un redémarrage, et un clic sur le Finder ouvrait le Finder.
 
