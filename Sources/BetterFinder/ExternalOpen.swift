@@ -19,6 +19,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         installOpenHandler()
+        // First: what follows would bring the window forward.
+        if LoginItem.isLaunch(NSAppleEventManager.shared().currentAppleEvent) { AppPresence.closeWindows() }
         FileServices.register()
         DockClicks.shared.start()
         OwnMenuBar.shared.start()

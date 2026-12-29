@@ -80,7 +80,7 @@ enum AppPresence {
     /// Closes every window but the ones that wait for an answer, then gives
     /// the keyboard back to the app that was there before: without an icon,
     /// macOS still has its menu bar on screen.
-    private static func closeWindows() {
+    static func closeWindows() {
         let windows = TabSpringLoading.browserWindows
             + NSApp.windows.filter { $0.isVisible && $0.styleMask.contains(.closable) }
         for window in windows where window.attachedSheet == nil && (window.isVisible || window.isMiniaturized) {

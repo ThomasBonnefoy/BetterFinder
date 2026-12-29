@@ -84,6 +84,8 @@ struct SettingsView: View {
     @AppStorage(ExternalOpenTarget.defaultsKey) private var externalOpenTarget = ExternalOpenTarget.newTab
     @State private var finderState = DefaultFileViewer.state
     @State private var finderError: String?
+    @State private var loginState = LoginItem.state
+    @State private var loginError: String?
     @State private var choosesServices = false
     private let dockClicks = DockClicks.shared
 
@@ -105,6 +107,22 @@ struct SettingsView: View {
     private var general: some View {
         Form {
             Section("Ouverture") {
+                Toggle("Ouvrir au démarrage du Mac", isOn: loginToggle)
+                    .disabled(loginState == .notInstalled)
+                Text(loginCaption)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                if let loginError {
+                    Text(loginError)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
+                if loginState == .needsApproval {
+                    Text("macOS bloque cette ouverture : autorisez BetterFinder dans Réglages Système > Général > Ouverture.")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                    Button("Ouvrir les Réglages Système…") { LoginItem.openSystemSettings() }
+                }
                 Picker("Nouvelles fenêtres et onglets", selection: $opensOnComputer) {
                     Text(BrowserModel.computerName).tag(true)
                     Text("Dossier personnel").tag(false)
@@ -120,6 +138,10 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+        // It may have been changed in the System Settings meanwhile.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            loginState = LoginItem.state
+        }
     }
 
     private var files: some View {
@@ -219,6 +241,30 @@ extension SettingsView {
         )
     }
 
+    private var loginToggle: Binding<Bool> {
+        Binding(
+            get: { loginState == .on || loginState == .needsApproval },
+            set: { wanted in
+                loginError = nil
+                do {
+                    try LoginItem.setEnabled(wanted)
+                } catch {
+                    loginError = error.localizedDescription
+                }
+                loginState = LoginItem.state
+                // Refused by the user's own choice: said below, with the way out.
+                if loginState == .needsApproval { loginError = nil }
+            }
+        )
+    }
+
+    private var loginCaption: String {
+        guard loginState != .notInstalled else {
+            return "Pour cela, BetterFinder doit être dans le dossier Applications."
+        }
+        return "BetterFinder se lance avec la session, sans ouvrir de fenêtre."
+    }
+
     private func dockToggle(_ item: DockItem) -> Binding<Bool> {
         Binding(get: { dockClicks.wanted.contains(item) }, set: { dockClicks.setWanted($0, for: item) })
     }
@@ -231,7 +277,7 @@ extension SettingsView {
     }
 
     private var dockCaption: String {
-        let base = "Ces clics dans le Dock ouvrent BetterFinder tant qu'il est lancé."
+        let base = "Ces clics dans le Dock ouvrent BetterFinder tant qu'il est lancé. Pour qu'il le soit toujours : Réglages > Général > Ouvrir au démarrage du Mac."
         guard dockClicks.wantsSingleIcon, dockClicks.wanted.contains(.finder) else {
             return base + " Le clic droit et les fichiers glissés dessus ne changent pas : les fenêtres du Finder restent accessibles par un clic droit sur son icône."
         }
